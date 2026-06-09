@@ -1,0 +1,35 @@
+<%- include('../partials/head', { title: 'Introducer Portal Login' }) %>
+<div class="auth-page portal-login">
+  <div class="auth-card">
+    <div class="auth-brand">
+      <img src="/static/images/logo-white.png" alt="Systemize Solutions" class="auth-logo">
+      <h1>Introducer Portal</h1>
+      <p>Sign in to submit and track cases</p>
+    </div>
+
+    <% if (timeout) { %>
+    <div class="alert alert-warning">Your session expired. Please sign in again.</div>
+    <% } %>
+    <% if (error) { %>
+    <div class="alert alert-error"><%= error %></div>
+    <% } %>
+
+    <form action="/portal/login" method="POST">
+      <div class="form-group">
+        <label for="email">Email address or username</label>
+        <input type="text" id="email" name="email" required autocomplete="username"
+               class="form-control" placeholder="your@email.com or your username">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input type="password" id="password" name="password" required autocomplete="current-password"
+               class="form-control" placeholder="Password">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block">Sign in</button>
+    </form>
+
+    <p class="auth-footer">If you don't have an account, contact <a href="mailto:contact@systemizesolutions.com">Systemize Solutions</a>.</p>
+  </div>
+</div>
+</body>
+</html>

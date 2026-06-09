@@ -1,0 +1,124 @@
+<%- include('../partials/head', { title: 'GDPR & Data Management' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'gdpr', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">GDPR & Data Management</h1>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-bottom:32px">
+      <div class="dashboard-panel">
+        <h2>Subject Access Request (SAR)</h2>
+        <p class="text-muted" style="margin-bottom:12px;font-size:13px">Export all data held on a client including case records, documents, notes, messages, and audit log entries as a ZIP file.</p>
+        <form method="GET" style="display:flex;gap:8px">
+          <input type="text" name="q" value="<%= q %>" class="form-control" placeholder="Search by client name or case reference…" style="flex:1">
+          <button type="submit" class="btn btn-outline btn-sm">Search</button>
+        </form>
+      </div>
+
+      <div class="dashboard-panel" style="border-color:#fef3c7;background:#fffbeb">
+        <h2 style="color:#92400e">Right to Erasure</h2>
+        <p class="text-muted" style="margin-bottom:12px;font-size:13px">Anonymise all personal data for a case and delete uploaded documents. The case record structure is retained for audit purposes. This action is <strong>irreversible</strong>.</p>
+        <p style="font-size:13px;color:#92400e">Search for the case below, then click Erasure on the result.</p>
+      </div>
+    </div>
+
+    <% if (q && results.length > 0) { %>
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Client</th>
+            <th>Postcode</th>
+            <th>Status</th>
+            <th>Submitted</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% results.forEach(c => { %>
+          <tr>
+            <td><a href="/admin/cases/<%= c.case_id %>"><code><%= c.reference %></code></a></td>
+            <td><strong><%= c.client_name %></strong></td>
+            <td><%= c.client_postcode %></td>
+            <td><span class="status-badge status-<%= c.status %>"><%= c.status.replace(/_/g,' ') %></span></td>
+            <td class="text-muted"><%= new Date(c.submitted_at).toLocaleDateString('en-GB') %></td>
+            <td>
+              <div style="display:flex;gap:6px">
+                <a href="/admin/gdpr/sar/<%= c.case_id %>" class="btn btn-xs btn-outline">SAR Export</a>
+                <a href="/admin/gdpr/export/<%= c.case_id %>" class="btn btn-xs btn-outline">CSV Export</a>
+                <% if (c.client_name !== 'DELETED') { %>
+                <button class="btn btn-xs btn-outline" style="color:#dc2626" onclick="openErasure(<%= c.case_id %>, '<%= c.reference %>', '<%= c.client_name %>')">Erasure</button>
+                <% } else { %>
+                <span class="text-muted" style="font-size:12px">Already erased</span>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } else if (q && results.length === 0) { %>
+    <div class="empty-state"><p>No cases found matching "<%= q %>".</p></div>
+    <% } %>
+
+    <!-- Erasure confirmation modal -->
+    <div id="erasure-modal" class="modal" style="display:none">
+      <div class="modal-content" style="max-width:460px;border:2px solid #dc2626">
+        <h3 style="color:#dc2626">Confirm Right to Erasure</h3>
+        <p style="margin-bottom:12px;font-size:13px">This will <strong>permanently anonymise</strong> all personal data for this case and delete all uploaded documents. This cannot be undone.</p>
+        <div class="detail-card" style="background:#fef2f2;margin-bottom:16px">
+          <div><strong>Case:</strong> <span id="erasure-ref"></span></div>
+          <div><strong>Client:</strong> <span id="erasure-name"></span></div>
+        </div>
+        <div class="form-group">
+          <label>Type the case reference to confirm <span class="required">*</span></label>
+          <input type="text" id="erasure-confirm-input" class="form-control" placeholder="e.g. BM-00001">
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-primary" style="background:#dc2626" onclick="confirmErasure()">Confirm Erasure</button>
+          <button class="btn btn-outline" onclick="document.getElementById('erasure-modal').style.display='none'">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  let erasureCaseId;
+  let erasureRef;
+
+  function openErasure(caseId, ref, name) {
+    erasureCaseId = caseId;
+    erasureRef = ref;
+    document.getElementById('erasure-ref').textContent = ref;
+    document.getElementById('erasure-name').textContent = name;
+    document.getElementById('erasure-confirm-input').value = '';
+    document.getElementById('erasure-modal').style.display = 'flex';
+  }
+
+  async function confirmErasure() {
+    const confirmed = document.getElementById('erasure-confirm-input').value.trim();
+    if (confirmed !== erasureRef) {
+      alert('Reference does not match. Please type the case reference exactly.');
+      return;
+    }
+
+    const res = await fetch(`/admin/gdpr/erasure/${erasureCaseId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirm_reference: confirmed }),
+    });
+    const j = await res.json();
+    if (j.success) {
+      alert('Erasure complete: ' + j.message);
+      window.location.reload();
+    } else {
+      alert(j.error || 'Erasure failed.');
+    }
+  }
+</script>
+</body>
+</html>

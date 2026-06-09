@@ -1,0 +1,125 @@
+<%- include('../partials/head', { title: 'All Cases' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'cases', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">All Cases</h1>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span class="text-muted"><%= total %> total</span>
+        <a href="/admin/cases/export?<%= new URLSearchParams(filters).toString() %>" class="btn btn-sm btn-outline">Export CSV</a>
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <form id="filter-form" class="filter-bar" method="GET" action="/admin/cases">
+      <select name="status" class="form-control form-control-sm">
+        <option value="">All statuses</option>
+        <% ['submitted','awaiting_review','more_info_required','accepted','rejected','pending_fraud_review','sent_to_triage','survey_completed','sent_to_solicitor','signed_up','paid','clawback'].forEach(s => { %>
+        <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s.replace(/_/g, ' ') %></option>
+        <% }) %>
+      </select>
+      <select name="introducer_id" class="form-control form-control-sm">
+        <option value="">All introducers</option>
+        <% introducers.forEach(i => { %>
+        <option value="<%= i.introducer_id %>" <%= filters.introducer_id == i.introducer_id ? 'selected' : '' %>><%= i.company_name %></option>
+        <% }) %>
+      </select>
+      <select name="handler_id" class="form-control form-control-sm">
+        <option value="">All handlers</option>
+        <% handlers.forEach(h => { %>
+        <option value="<%= h.user_id %>" <%= filters.handler_id == h.user_id ? 'selected' : '' %>><%= h.full_name %></option>
+        <% }) %>
+      </select>
+      <select name="fraud_flag" class="form-control form-control-sm">
+        <option value="">Fraud: all</option>
+        <option value="yes" <%= filters.fraud_flag === 'yes' ? 'selected' : '' %>>Flagged</option>
+        <option value="no" <%= filters.fraud_flag === 'no' ? 'selected' : '' %>>Not flagged</option>
+      </select>
+      <select name="sla_status" class="form-control form-control-sm">
+        <option value="">SLA: all</option>
+        <option value="on_track" <%= filters.sla_status === 'on_track' ? 'selected' : '' %>>On track</option>
+        <option value="approaching" <%= filters.sla_status === 'approaching' ? 'selected' : '' %>>Approaching</option>
+        <option value="breached" <%= filters.sla_status === 'breached' ? 'selected' : '' %>>Breached</option>
+      </select>
+      <button type="submit" class="btn btn-sm btn-primary">Filter</button>
+      <a href="/admin/cases" class="btn btn-sm btn-outline">Clear</a>
+    </form>
+
+    <!-- Table -->
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th><input type="checkbox" id="select-all"></th>
+            <th><a href="?<%= new URLSearchParams({...filters, sort:'reference'}).toString() %>">Reference</a></th>
+            <th>Client</th>
+            <th>Postcode</th>
+            <th>Introducer</th>
+            <th>Status</th>
+            <th>Handler</th>
+            <th>Dispatch</th>
+            <th><a href="?<%= new URLSearchParams({...filters, sort:'submitted_at', order: filters.order === 'asc' ? 'desc' : 'asc'}).toString() %>">Submitted</a></th>
+            <th>SLA</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% cases.forEach(c => { %>
+          <tr>
+            <td><input type="checkbox" class="row-select" value="<%= c.case_id %>"></td>
+            <td><a href="/admin/cases/<%= c.case_id %>"><code><%= c.reference %></code></a></td>
+            <td>
+              <%= c.client_name %>
+              <% if (c.fraud_flag) { %><span class="badge badge-fraud" title="Fraud flag">!</span><% } %>
+              <% if (c.vulnerability_flag) { %><span class="badge badge-vuln" title="Vulnerability flag">V</span><% } %>
+            </td>
+            <td><%= c.client_postcode %></td>
+            <td><%= c.introducer_name %></td>
+            <td><span class="status-badge status-<%= c.status %>"><%= c.status.replace(/_/g, ' ') %></span></td>
+            <td><%= c.handler_name || '<span class="text-muted">Unassigned</span>' %></td>
+            <td>
+              <% if (c.dispatch_status) { %>
+              <span class="dispatch-badge dispatch-<%= c.dispatch_status %>"><%= c.dispatch_status %></span>
+              <% } else { %>
+              <span class="text-muted">—</span>
+              <% } %>
+            </td>
+            <td class="text-muted"><%= new Date(c.submitted_at).toLocaleDateString('en-GB') %></td>
+            <td>
+              <% if (c.sla_deadline) {
+                 const now = new Date();
+                 const dl = new Date(c.sla_deadline);
+                 const hoursLeft = (dl - now) / (1000 * 60 * 60);
+                 let slaClass = 'sla-green';
+                 if (hoursLeft < 0) slaClass = 'sla-red';
+                 else if (hoursLeft < 48) slaClass = 'sla-amber';
+              %>
+              <span class="sla-indicator <%= slaClass %>" title="<%= dl.toLocaleDateString('en-GB') %>">●</span>
+              <% } %></td>
+            <td><a href="/admin/cases/<%= c.case_id %>" class="btn btn-xs btn-outline">View</a></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination">
+      <% if (page > 1) { %>
+      <a href="?<%= new URLSearchParams({...filters, page: page-1}).toString() %>" class="btn btn-sm btn-outline">← Previous</a>
+      <% } %>
+      <span class="text-muted">Page <%= page %> of <%= Math.ceil(total / limit) %></span>
+      <% if (page * limit < total) { %>
+      <a href="?<%= new URLSearchParams({...filters, page: page+1}).toString() %>" class="btn btn-sm btn-outline">Next →</a>
+      <% } %>
+    </div>
+  </main>
+</div>
+
+<script>
+  document.getElementById('select-all').addEventListener('change', function() {
+    document.querySelectorAll('.row-select').forEach(cb => cb.checked = this.checked);
+  });
+</script>
+</body>
+</html>

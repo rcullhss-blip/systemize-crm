@@ -1,0 +1,9 @@
+node_modules/
+.env
+logs/
+uploads/
+case-packs/
+public/admin/build/
+*.log
+*.local
+.DS_Store

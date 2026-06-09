@@ -1,0 +1,188 @@
+<%- include('../partials/head', { title: 'Dashboard' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'dashboard', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">Dashboard</h1>
+      <span class="text-muted"><%= new Date().toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long', year:'numeric' }) %></span>
+    </div>
+
+    <!-- Top KPI row -->
+    <div class="stats-row" style="margin-bottom:20px">
+      <div class="stat-card">
+        <span class="stat-value"><%= totalActive %></span>
+        <span class="stat-label">Active cases</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value"><%= totalPaid %></span>
+        <span class="stat-label">Paid cases</span>
+      </div>
+      <div class="stat-card <%= slaBreaches.length > 0 ? 'stat-danger' : '' %>">
+        <span class="stat-value"><%= slaBreaches.length %></span>
+        <span class="stat-label">SLA breaches</span>
+      </div>
+      <div class="stat-card">
+        <span class="stat-value"><%= pendingPayments.count %></span>
+        <span class="stat-label">Pending payments</span>
+        <% if (parseFloat(pendingPayments.total) > 0) { %>
+        <span class="stat-sub">£<%= parseFloat(pendingPayments.total).toLocaleString('en-GB', {minimumFractionDigits:2,maximumFractionDigits:2}) %></span>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Status breakdown (clickable, coloured) -->
+    <div class="dashboard-panel" style="margin-bottom:20px">
+      <h2>Cases by status</h2>
+      <div class="status-breakdown-grid">
+        <% statusCounts.forEach(s => { %>
+        <a href="/admin/cases?status=<%= s.status %>" class="status-count-card status-<%= s.status %>">
+          <span class="scc-count"><%= s.count %></span>
+          <span class="scc-label"><%= s.status.replace(/_/g, ' ') %></span>
+        </a>
+        <% }) %>
+      </div>
+    </div>
+
+    <div class="dashboard-grid">
+
+      <!-- SLA Breaches -->
+      <% if (slaBreaches.length > 0) { %>
+      <div class="dashboard-panel panel-urgent">
+        <h2>SLA Breaches (<%= slaBreaches.length %>)</h2>
+        <table class="mini-table">
+          <thead><tr><th>Reference</th><th>Client</th><th>Status</th><th>Handler</th><th>Deadline</th></tr></thead>
+          <tbody>
+            <% slaBreaches.forEach(c => { %>
+            <tr>
+              <td><a href="/admin/cases/<%= c.case_id %>"><code><%= c.reference %></code></a></td>
+              <td><%= c.client_name %></td>
+              <td><span class="status-badge status-<%= c.status %>"><%= c.status.replace(/_/g, ' ') %></span></td>
+              <td><%= c.handler_name || '—' %></td>
+              <td class="text-danger"><%= new Date(c.sla_deadline).toLocaleDateString('en-GB') %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% } %>
+
+      <!-- Unassigned / awaiting action -->
+      <% if (awaitingAction.length > 0) { %>
+      <div class="dashboard-panel panel-warning">
+        <h2>Unassigned cases (<%= awaitingAction.length %>)</h2>
+        <table class="mini-table">
+          <thead><tr><th>Reference</th><th>Client</th><th>Status</th><th>Introducer</th><th>Submitted</th></tr></thead>
+          <tbody>
+            <% awaitingAction.forEach(c => { %>
+            <tr>
+              <td><a href="/admin/cases/<%= c.case_id %>"><code><%= c.reference %></code></a></td>
+              <td><%= c.client_name %></td>
+              <td><span class="status-badge status-<%= c.status %>"><%= c.status.replace(/_/g, ' ') %></span></td>
+              <td><%= c.introducer_name || '—' %></td>
+              <td class="text-muted"><%= new Date(c.submitted_at).toLocaleDateString('en-GB') %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+      <% } %>
+
+      <!-- Monthly submissions chart -->
+      <% if (monthlySubmissions.length > 0) { %>
+      <div class="dashboard-panel">
+        <h2>Submissions — last 6 months</h2>
+        <div class="month-bars">
+          <% const maxCount = Math.max(...monthlySubmissions.map(m => parseInt(m.count)), 1); %>
+          <% monthlySubmissions.forEach(m => { %>
+          <%
+            const monthLabel = new Date(m.month).toLocaleDateString('en-GB', { month: 'long' });
+            const barHeight = Math.max(Math.round((parseInt(m.count) / maxCount) * 80), 4);
+          %>
+          <div class="month-bar-wrap">
+            <span class="month-bar-count"><%= m.count %></span>
+            <div class="month-bar" style="height:<%= barHeight %>px"></div>
+            <span class="month-bar-label"><%= monthLabel %></span>
+          </div>
+          <% }) %>
+        </div>
+      </div>
+      <% } %>
+
+      <!-- Introducer breakdown -->
+      <div class="dashboard-panel">
+        <h2>Cases by introducer</h2>
+        <table class="mini-table">
+          <thead><tr><th>Introducer</th><th>Active</th><th>Total</th><th>Paid</th></tr></thead>
+          <tbody>
+            <% introducerBreakdown.forEach(i => { %>
+            <tr>
+              <td><%= i.company_name %></td>
+              <td><strong><%= i.active_cases %></strong></td>
+              <td><%= i.total_cases %></td>
+              <td><%= i.paid_cases %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Solicitor breakdown -->
+      <div class="dashboard-panel">
+        <h2>Cases by solicitor</h2>
+        <table class="mini-table">
+          <thead>
+            <tr>
+              <th>Firm</th>
+              <th>With sols</th>
+              <th>Signed up</th>
+              <th>Paid</th>
+              <th>Total</th>
+              <th>Pending fees</th>
+              <th>Paid fees</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% solicitorBreakdown.forEach(s => { %>
+            <tr>
+              <td><strong><%= s.firm_name %></strong></td>
+              <td><%= s.active_cases %></td>
+              <td><%= s.signed_up %></td>
+              <td><%= s.paid_cases %></td>
+              <td><%= s.total_cases %></td>
+              <td class="text-muted">£<%= parseFloat(s.pending_fees).toLocaleString('en-GB', {minimumFractionDigits:2,maximumFractionDigits:2}) %></td>
+              <td style="color:#065f46;font-weight:600">£<%= parseFloat(s.paid_fees).toLocaleString('en-GB', {minimumFractionDigits:2,maximumFractionDigits:2}) %></td>
+            </tr>
+            <% }) %>
+            <% if (solicitorBreakdown.length === 0) { %>
+            <tr><td colspan="7" class="text-muted" style="text-align:center;padding:16px">No solicitor firms configured yet.</td></tr>
+            <% } %>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Recently updated -->
+      <div class="dashboard-panel">
+        <h2>Recently updated</h2>
+        <table class="mini-table">
+          <thead><tr><th>Reference</th><th>Client</th><th>Status</th><th>Introducer</th><th>Handler</th><th>Updated</th></tr></thead>
+          <tbody>
+            <% recentCases.forEach(c => { %>
+            <tr>
+              <td><a href="/admin/cases/<%= c.case_id %>"><code><%= c.reference %></code></a></td>
+              <td><%= c.client_name %></td>
+              <td><span class="status-badge status-<%= c.status %>"><%= c.status.replace(/_/g, ' ') %></span></td>
+              <td><%= c.introducer_name || '—' %></td>
+              <td><%= c.handler_name || '—' %></td>
+              <td class="text-muted"><%= new Date(c.updated_at).toLocaleDateString('en-GB') %></td>
+            </tr>
+            <% }) %>
+          </tbody>
+        </table>
+        <a href="/admin/cases" class="view-all-link">View all cases →</a>
+      </div>
+
+    </div>
+  </main>
+</div>
+</body>
+</html>

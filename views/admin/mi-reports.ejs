@@ -1,0 +1,123 @@
+<%- include('../partials/head', { title: 'MI Reports' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'payments', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">MI Reports</h1>
+      <div style="display:flex;gap:8px">
+        <a href="/admin/payments/mi/export.csv?<%= new URLSearchParams(filters).toString() %>" class="btn btn-outline">Export CSV</a>
+        <a href="/admin/payments" class="btn btn-outline">← Payments</a>
+      </div>
+    </div>
+
+    <!-- Date range filter -->
+    <form method="GET" class="filter-bar" style="margin-bottom:32px">
+      <div class="filter-group">
+        <label>From date</label>
+        <input type="date" name="from_date" class="form-control form-control-sm" value="<%= filters.from_date %>">
+      </div>
+      <div class="filter-group">
+        <label>To date</label>
+        <input type="date" name="to_date" class="form-control form-control-sm" value="<%= filters.to_date %>">
+      </div>
+      <div class="filter-group" style="align-self:flex-end">
+        <button type="submit" class="btn btn-outline btn-sm">Apply</button>
+      </div>
+    </form>
+
+    <!-- Financial Summary -->
+    <div class="section-heading">Financial Summary</div>
+    <div class="stats-row" style="margin-bottom:32px">
+      <div class="stat-card"><span class="stat-value">£<%= parseFloat(financial.total_paid).toLocaleString('en-GB', {minimumFractionDigits:2}) %></span><span class="stat-label">Total Paid (<%= financial.paid_count %> payments)</span></div>
+      <div class="stat-card"><span class="stat-value">£<%= parseFloat(financial.total_outstanding).toLocaleString('en-GB', {minimumFractionDigits:2}) %></span><span class="stat-label">Outstanding (<%= financial.pending_count %> payments)</span></div>
+      <div class="stat-card stat-rejected"><span class="stat-value">£<%= parseFloat(financial.total_clawback).toLocaleString('en-GB', {minimumFractionDigits:2}) %></span><span class="stat-label">Clawback (<%= financial.clawback_count %> cases)</span></div>
+    </div>
+
+    <!-- Pipeline -->
+    <div class="section-heading">Pipeline (All Time)</div>
+    <div class="table-container" style="margin-bottom:32px">
+      <table class="data-table">
+        <thead>
+          <tr><th>Status</th><th>Cases</th><th>Avg Days in System</th></tr>
+        </thead>
+        <tbody>
+          <% pipeline.forEach(row => { %>
+          <tr>
+            <td><span class="status-badge status-<%= row.status %>"><%= row.status.replace(/_/g,' ') %></span></td>
+            <td><strong><%= row.count %></strong></td>
+            <td class="text-muted"><%= row.avg_days_in_system %> days</td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Per-Introducer Performance -->
+    <div class="section-heading">Introducer Performance — <%= filters.from_date %> to <%= filters.to_date %></div>
+    <div class="table-container" style="margin-bottom:32px">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Introducer</th>
+            <th>Submitted</th>
+            <th>Accepted</th>
+            <th>Rejected</th>
+            <th>In Triage</th>
+            <th>Converted</th>
+            <th>Paid</th>
+            <th>Conversion %</th>
+            <th>Fees Paid</th>
+            <th>Outstanding</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% performance.forEach(row => { %>
+          <% const conv = row.submitted > 0 ? ((row.converted / row.submitted) * 100).toFixed(1) : 0; %>
+          <tr>
+            <td><strong><%= row.company_name %></strong></td>
+            <td><%= row.submitted %></td>
+            <td><span style="color:#16a34a"><%= row.accepted %></span></td>
+            <td><span style="color:#dc2626"><%= row.rejected %></span></td>
+            <td><%= row.in_triage %></td>
+            <td><strong><%= row.converted %></strong></td>
+            <td><%= row.paid_count %></td>
+            <td>
+              <span style="color:<%= conv >= 50 ? '#16a34a' : conv >= 25 ? '#d97706' : '#dc2626' %>">
+                <%= conv %>%
+              </span>
+            </td>
+            <td>£<%= parseFloat(row.fees_paid).toFixed(2) %></td>
+            <td>£<%= parseFloat(row.fees_outstanding).toFixed(2) %></td>
+          </tr>
+          <% }) %>
+          <% if (performance.length === 0) { %>
+          <tr><td colspan="10" class="text-muted" style="text-align:center;padding:24px">No data for this period.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Rejection Analysis -->
+    <% if (rejections.length > 0) { %>
+    <div class="section-heading">Rejection Analysis — <%= filters.from_date %> to <%= filters.to_date %></div>
+    <div class="table-container" style="margin-bottom:32px">
+      <table class="data-table">
+        <thead>
+          <tr><th>Introducer</th><th>Rejection Reason</th><th>Count</th></tr>
+        </thead>
+        <tbody>
+          <% rejections.forEach(row => { %>
+          <tr>
+            <td><%= row.company_name %></td>
+            <td><%= row.rejection_reason %></td>
+            <td><strong><%= row.count %></strong></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+    <% } %>
+  </main>
+</div>
+</body>
+</html>

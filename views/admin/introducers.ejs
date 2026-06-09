@@ -1,0 +1,148 @@
+<%- include('../partials/head', { title: 'Introducer Management' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'introducers', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">Introducer Management</h1>
+      <button class="btn btn-primary" onclick="document.getElementById('add-introducer-modal').style.display='flex'">+ Add Introducer</button>
+    </div>
+
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Contact</th>
+            <th>Phone</th>
+            <th>Payment Terms</th>
+            <th>Fee/Case</th>
+            <th>Cases</th>
+            <th>Portal Users</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% introducers.forEach(i => { %>
+          <tr>
+            <td><strong><%= i.company_name %></strong></td>
+            <td>
+              <div><%= i.contact_name || '—' %></div>
+              <div class="text-muted"><%= i.contact_email || '' %></div>
+            </td>
+            <td class="text-muted"><%= i.phone || '—' %></td>
+            <td><%= i.payment_terms_days || 30 %> days</td>
+            <td>
+              <button class="btn btn-xs btn-outline" onclick="editFee(<%= i.introducer_id %>, '<%= i.company_name.replace(/'/g, '\\\'') %>', '<%= i.fee_per_case || '' %>','<%= i.payment_terms_days || 30 %>')">
+                <%= i.fee_per_case ? '£' + parseFloat(i.fee_per_case).toFixed(2) : 'Set fee' %>
+              </button>
+            </td>
+            <td><%= i.total_cases || 0 %></td>
+            <td><%= i.total_users || 0 %></td>
+            <td><span class="status-badge <%= i.active ? 'status-accepted' : 'status-rejected' %>"><%= i.active ? 'Active' : 'Inactive' %></span></td>
+          </tr>
+          <% }) %>
+          <% if (introducers.length === 0) { %>
+          <tr><td colspan="7" class="text-muted" style="text-align:center;padding:32px">No introducers registered yet.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Add Introducer Modal -->
+    <div id="add-introducer-modal" class="modal" style="display:none">
+      <div class="modal-content" style="max-width:480px">
+        <h3>Add Introducer</h3>
+        <form id="add-introducer-form">
+          <div class="form-group">
+            <label>Company name <span class="required">*</span></label>
+            <input type="text" name="company_name" class="form-control" required>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Contact name</label>
+              <input type="text" name="contact_name" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Contact email</label>
+              <input type="email" name="contact_email" class="form-control">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Phone</label>
+              <input type="tel" name="phone" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Payment terms (days)</label>
+              <input type="number" name="payment_terms_days" class="form-control" value="30" min="0" max="180">
+            </div>
+            <div class="form-group">
+              <label>Fee per case (£)</label>
+              <input type="number" name="fee_per_case" class="form-control" placeholder="e.g. 500.00" step="0.01" min="0">
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Add introducer</button>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('add-introducer-modal').style.display='none'">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Edit fee modal -->
+<div id="edit-fee-modal" class="modal" style="display:none">
+  <div class="modal-content" style="max-width:360px">
+    <h3 id="edit-fee-title">Set fee per case</h3>
+    <form id="edit-fee-form">
+      <input type="hidden" id="edit-fee-id">
+      <div class="form-group">
+        <label>Fee per case (£)</label>
+        <input type="number" id="edit-fee-amount" class="form-control" step="0.01" min="0" placeholder="e.g. 500.00">
+      </div>
+      <div class="form-group">
+        <label>Payment terms (days)</label>
+        <input type="number" id="edit-fee-terms" class="form-control" min="0" max="180">
+      </div>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary">Save</button>
+        <button type="button" class="btn btn-outline" onclick="document.getElementById('edit-fee-modal').style.display='none'">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  document.getElementById('add-introducer-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    const res = await fetch('/admin/introducers', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const j = await res.json();
+    if (j.success) { window.location.reload(); } else { alert(j.error || 'Failed to add introducer.'); }
+  });
+
+  function editFee(id, name, currentFee, currentTerms) {
+    document.getElementById('edit-fee-id').value = id;
+    document.getElementById('edit-fee-title').textContent = `Fee for ${name}`;
+    document.getElementById('edit-fee-amount').value = currentFee;
+    document.getElementById('edit-fee-terms').value = currentTerms;
+    document.getElementById('edit-fee-modal').style.display = 'flex';
+  }
+
+  document.getElementById('edit-fee-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('edit-fee-id').value;
+    const fee_per_case = document.getElementById('edit-fee-amount').value;
+    const payment_terms_days = document.getElementById('edit-fee-terms').value;
+    const res = await fetch(`/admin/introducers/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fee_per_case, payment_terms_days }),
+    });
+    const j = await res.json();
+    if (j.success) { window.location.reload(); } else { alert(j.error || 'Failed to update.'); }
+  });
+</script>
+</body>
+</html>

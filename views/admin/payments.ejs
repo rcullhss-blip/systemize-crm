@@ -1,0 +1,196 @@
+<%- include('../partials/head', { title: 'Payments & MI' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'payments', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">Payments & MI</h1>
+      <div style="display:flex;gap:8px">
+        <a href="/admin/payments/mi" class="btn btn-outline">MI Reports</a>
+        <a href="/admin/payments/export.csv?<%= new URLSearchParams(filters).toString() %>" class="btn btn-outline">Export CSV</a>
+      </div>
+    </div>
+
+    <!-- Summary row -->
+    <div class="stats-row" style="margin-bottom:24px">
+      <div class="stat-card"><span class="stat-value"><%= totals.pending %></span><span class="stat-label">Pending</span></div>
+      <div class="stat-card"><span class="stat-value"><%= totals.due %></span><span class="stat-label">Due</span></div>
+      <div class="stat-card"><span class="stat-value"><%= totals.paid %></span><span class="stat-label">Paid</span></div>
+      <div class="stat-card stat-rejected"><span class="stat-value"><%= totals.clawback %></span><span class="stat-label">Clawback</span></div>
+      <div class="stat-card"><span class="stat-value">£<%= parseFloat(totals.outstanding).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2}) %></span><span class="stat-label">Outstanding</span></div>
+      <div class="stat-card"><span class="stat-value">£<%= parseFloat(totals.total_paid).toLocaleString('en-GB', {minimumFractionDigits:2, maximumFractionDigits:2}) %></span><span class="stat-label">Total Paid</span></div>
+    </div>
+
+    <!-- Filters -->
+    <form method="GET" class="filter-bar" style="margin-bottom:24px">
+      <div class="filter-group">
+        <label>Introducer</label>
+        <select name="introducer_id" class="form-control form-control-sm">
+          <option value="">All</option>
+          <% introducers.forEach(i => { %>
+          <option value="<%= i.introducer_id %>" <%= filters.introducer_id == i.introducer_id ? 'selected' : '' %>><%= i.company_name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select name="status" class="form-control form-control-sm">
+          <option value="">All</option>
+          <% ['pending','due','paid','clawback','disputed'].forEach(s => { %>
+          <option value="<%= s %>" <%= filters.status === s ? 'selected' : '' %>><%= s.charAt(0).toUpperCase() + s.slice(1) %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>From date</label>
+        <input type="date" name="from_date" class="form-control form-control-sm" value="<%= filters.from_date || '' %>">
+      </div>
+      <div class="filter-group">
+        <label>To date</label>
+        <input type="date" name="to_date" class="form-control form-control-sm" value="<%= filters.to_date || '' %>">
+      </div>
+      <div class="filter-group" style="align-self:flex-end">
+        <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+        <a href="/admin/payments" class="btn btn-ghost btn-sm">Clear</a>
+      </div>
+    </form>
+
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Case</th>
+            <th>Introducer</th>
+            <th>Fee</th>
+            <th>Due Date</th>
+            <th>Paid Date</th>
+            <th>Method</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% payments.forEach(p => { %>
+          <tr>
+            <td>
+              <a href="/admin/cases/<%= p.case_id %>"><code><%= p.reference %></code></a>
+              <div class="text-muted"><%= p.client_name %></div>
+            </td>
+            <td><%= p.introducer_name %></td>
+            <td><strong>£<%= parseFloat(p.fee_amount || 0).toFixed(2) %></strong></td>
+            <td class="<%= p.due_date && new Date(p.due_date) < new Date() && p.status !== 'paid' ? 'text-danger' : 'text-muted' %>">
+              <%= p.due_date ? new Date(p.due_date).toLocaleDateString('en-GB') : '—' %>
+            </td>
+            <td class="text-muted"><%= p.paid_date ? new Date(p.paid_date).toLocaleDateString('en-GB') : '—' %></td>
+            <td class="text-muted"><%= p.payment_method || '—' %></td>
+            <td>
+              <span class="status-badge status-<%= p.status === 'paid' ? 'accepted' : p.status === 'clawback' ? 'rejected' : p.status === 'due' ? 'submitted' : 'awaiting_review' %>">
+                <%= p.status %>
+              </span>
+              <% if (p.clawback_flag) { %><span class="badge badge-action" style="margin-left:4px">Clawback</span><% } %>
+            </td>
+            <td>
+              <div style="display:flex;gap:4px">
+                <% if (p.status !== 'paid' && p.status !== 'clawback') { %>
+                <button class="btn btn-xs btn-primary" onclick="markPaid(<%= p.payment_id %>)">Mark Paid</button>
+                <button class="btn btn-xs btn-outline" style="color:#dc2626" onclick="flagClawback(<%= p.payment_id %>)">Clawback</button>
+                <% } %>
+              </div>
+            </td>
+          </tr>
+          <% }) %>
+          <% if (payments.length === 0) { %>
+          <tr><td colspan="8" class="text-muted" style="text-align:center;padding:32px">No payment records found.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" style="margin-top:16px">
+      <% if (page > 1) { %>
+      <a href="?<%= new URLSearchParams({ ...filters, page: page - 1 }).toString() %>" class="btn btn-outline btn-sm">← Prev</a>
+      <% } %>
+      <span class="text-muted" style="padding:0 12px">Page <%= page %></span>
+      <% if (hasMore) { %>
+      <a href="?<%= new URLSearchParams({ ...filters, page: page + 1 }).toString() %>" class="btn btn-outline btn-sm">Next →</a>
+      <% } %>
+    </div>
+
+    <!-- Mark Paid Modal -->
+    <div id="mark-paid-modal" class="modal" style="display:none">
+      <div class="modal-content" style="max-width:360px">
+        <h3>Mark Payment as Paid</h3>
+        <form id="mark-paid-form">
+          <input type="hidden" id="mark-paid-id">
+          <div class="form-group">
+            <label>Payment date</label>
+            <input type="date" id="mark-paid-date" name="paid_date" class="form-control" value="<%= new Date().toISOString().slice(0,10) %>" required>
+          </div>
+          <div class="form-group">
+            <label>Method</label>
+            <select name="payment_method" class="form-control">
+              <option value="bank_transfer">Bank Transfer</option>
+              <option value="bacs">BACS</option>
+              <option value="cheque">Cheque</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Confirm</button>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('mark-paid-modal').style.display='none'">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Clawback Modal -->
+    <div id="clawback-modal" class="modal" style="display:none">
+      <div class="modal-content" style="max-width:400px">
+        <h3>Flag for Clawback</h3>
+        <form id="clawback-form">
+          <input type="hidden" id="clawback-id">
+          <div class="form-group">
+            <label>Reason <span class="required">*</span></label>
+            <textarea name="clawback_notes" class="form-control" rows="3" required placeholder="e.g. Client withdrew, case struck out"></textarea>
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary" style="background:#dc2626">Confirm Clawback</button>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('clawback-modal').style.display='none'">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  function markPaid(paymentId) {
+    document.getElementById('mark-paid-id').value = paymentId;
+    document.getElementById('mark-paid-modal').style.display = 'flex';
+  }
+
+  document.getElementById('mark-paid-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('mark-paid-id').value;
+    const data = Object.fromEntries(new FormData(e.target));
+    const res = await fetch(`/admin/payments/${id}/mark-paid`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const j = await res.json();
+    if (j.success) { window.location.reload(); } else { alert(j.error || 'Failed.'); }
+  });
+
+  function flagClawback(paymentId) {
+    document.getElementById('clawback-id').value = paymentId;
+    document.getElementById('clawback-modal').style.display = 'flex';
+  }
+
+  document.getElementById('clawback-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('clawback-id').value;
+    const data = Object.fromEntries(new FormData(e.target));
+    const res = await fetch(`/admin/payments/${id}/clawback`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const j = await res.json();
+    if (j.success) { window.location.reload(); } else { alert(j.error || 'Failed.'); }
+  });
+</script>
+</body>
+</html>

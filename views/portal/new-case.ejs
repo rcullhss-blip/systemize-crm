@@ -1,0 +1,418 @@
+<%- include('../partials/head', { title: 'Submit New Case' }) %>
+<div class="portal-layout">
+  <%- include('../partials/portal-header', { currentPage: 'new-case', user }) %>
+
+  <main class="portal-main">
+    <h1 class="page-title">Submit New Case</h1>
+    <p class="text-muted">Complete all required sections. Your progress is saved automatically.</p>
+
+    <div id="form-alerts"></div>
+
+    <form id="case-form" novalidate>
+      <input type="hidden" id="draft-id" name="draft_id" value="<%= draftId || '' %>">
+
+      <!-- Section 1: Client Details -->
+      <div class="form-section">
+        <h2 class="section-title">1. Client Details</h2>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Full name <span class="required">*</span></label>
+            <input type="text" name="client_name" class="form-control" required minlength="2" maxlength="100"
+                   value="<%= draftData && draftData.client_name ? draftData.client_name : '' %>">
+          </div>
+          <div class="form-group">
+            <label>Date of birth <span class="required">*</span></label>
+            <input type="date" name="client_dob" class="form-control" required
+                   max="<%= new Date(new Date().setFullYear(new Date().getFullYear()-18)).toISOString().slice(0,10) %>"
+                   value="<%= draftData && draftData.client_dob ? draftData.client_dob : '' %>">
+          </div>
+          <div class="form-group form-full">
+            <label>Address line 1 <span class="required">*</span></label>
+            <input type="text" name="client_address_line1" class="form-control" required
+                   value="<%= draftData && draftData.client_address_line1 ? draftData.client_address_line1 : '' %>">
+          </div>
+          <div class="form-group form-full">
+            <label>Address line 2</label>
+            <input type="text" name="client_address_line2" class="form-control"
+                   value="<%= draftData && draftData.client_address_line2 ? draftData.client_address_line2 : '' %>">
+          </div>
+          <div class="form-group">
+            <label>Town / City <span class="required">*</span></label>
+            <input type="text" name="client_town" class="form-control" required
+                   value="<%= draftData && draftData.client_town ? draftData.client_town : '' %>">
+          </div>
+          <div class="form-group">
+            <label>County</label>
+            <input type="text" name="client_county" class="form-control"
+                   value="<%= draftData && draftData.client_county ? draftData.client_county : '' %>">
+          </div>
+          <div class="form-group">
+            <label>Postcode <span class="required">*</span></label>
+            <input type="text" name="client_postcode" class="form-control" required
+                   placeholder="E.g. E17 8JX"
+                   pattern="^[A-Za-z]{1,2}\d[A-Za-z\d]?\s?\d[A-Za-z]{2}$"
+                   value="<%= draftData && draftData.client_postcode ? draftData.client_postcode : '' %>">
+            <span class="field-error" id="postcode-error"></span>
+          </div>
+          <div class="form-group">
+            <label>Phone number <span class="required">*</span></label>
+            <input type="tel" name="client_phone" class="form-control" required
+                   placeholder="07700 900000"
+                   value="<%= draftData && draftData.client_phone ? draftData.client_phone : '' %>">
+          </div>
+          <div class="form-group">
+            <label>Email address <span class="required">*</span></label>
+            <input type="email" name="client_email" class="form-control" required
+                   value="<%= draftData && draftData.client_email ? draftData.client_email : '' %>">
+          </div>
+          <div class="form-group">
+            <label>NI number <span class="required">*</span></label>
+            <input type="text" name="client_ni" class="form-control" required
+                   placeholder="AB123456C"
+                   pattern="^[A-CEGHJ-PR-TW-Za-ceghj-pr-tw-z]{2}\d{6}[A-Da-d]$"
+                   value="">
+            <span class="field-hint">Format: AB123456C (two letters, six digits, one letter)</span>
+            <span class="field-error" id="ni-error"></span>
+          </div>
+          <div class="form-group">
+            <label>Preferred contact method <span class="required">*</span></label>
+            <select name="client_preferred_contact" class="form-control" required>
+              <option value="">Select…</option>
+              <option value="phone">Phone</option>
+              <option value="email">Email</option>
+              <option value="text">Text</option>
+              <option value="post">Post</option>
+            </select>
+          </div>
+          <div class="form-group form-full">
+            <label>Vulnerability notes</label>
+            <textarea name="vulnerability_notes" class="form-control" rows="2" maxlength="500"
+                      placeholder="Note any health conditions, language needs, or other vulnerabilities that should be flagged to the surveyor…"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Property Details -->
+      <div class="form-section">
+        <h2 class="section-title">2. Property Details</h2>
+        <div class="form-grid">
+          <div class="form-group form-full">
+            <label>Landlord / Housing association name <span class="required">*</span></label>
+            <input type="text" name="landlord_name" class="form-control" required minlength="3">
+          </div>
+          <div class="form-group">
+            <label>Property type <span class="required">*</span></label>
+            <select name="property_type" class="form-control" required>
+              <option value="">Select…</option>
+              <option value="house">House</option>
+              <option value="flat">Flat</option>
+              <option value="maisonette">Maisonette</option>
+              <option value="bungalow">Bungalow</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Number of bedrooms <span class="required">*</span></label>
+            <select name="bedrooms" class="form-control" required>
+              <option value="">Select…</option>
+              <option value="studio">Studio</option>
+              <option value="1">1</option>
+              <option value="2">2</option>
+              <option value="3">3</option>
+              <option value="4">4</option>
+              <option value="5+">5+</option>
+            </select>
+          </div>
+          <div class="form-group" id="floor-group">
+            <label>Floor level (flats only)</label>
+            <select name="floor_level" class="form-control">
+              <option value="">Select…</option>
+              <option value="ground">Ground</option>
+              <option value="1st">1st</option>
+              <option value="2nd">2nd</option>
+              <option value="3rd">3rd</option>
+              <option value="4th+">4th+</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tenancy start date <span class="required">*</span></label>
+            <input type="date" name="tenancy_start" class="form-control" required
+                   max="<%= new Date().toISOString().slice(0,10) %>">
+          </div>
+          <div class="form-group form-full">
+            <label class="checkbox-label">
+              <input type="checkbox" name="current_tenant" value="true" required>
+              <span>Client confirms they currently live at this property <span class="required">*</span></span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label>Does the client have rent arrears? <span class="required">*</span></label>
+            <select name="rent_arrears" class="form-control" required id="rent-arrears">
+              <option value="">Select…</option>
+              <option value="false">No</option>
+              <option value="true">Yes</option>
+            </select>
+          </div>
+          <div class="form-group form-full" id="rent-arrears-notes" style="display:none">
+            <label>Rent arrears details <span class="required">*</span></label>
+            <textarea name="rent_arrears_notes" class="form-control" rows="2"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Has the client previously complained to the landlord? <span class="required">*</span></label>
+            <select name="previous_complaints" class="form-control" required id="prev-complaints">
+              <option value="">Select…</option>
+              <option value="false">No</option>
+              <option value="true">Yes</option>
+            </select>
+          </div>
+          <div class="form-group" id="complaint-date-group" style="display:none">
+            <label>Date of first complaint <span class="required">*</span></label>
+            <input type="date" name="first_complaint_date" class="form-control"
+                   max="<%= new Date().toISOString().slice(0,10) %>">
+          </div>
+          <div class="form-group">
+            <label>Has the landlord inspected the property? <span class="required">*</span></label>
+            <select name="landlord_inspected" class="form-control" required id="landlord-inspected">
+              <option value="">Select…</option>
+              <option value="no">No</option>
+              <option value="unknown">Unknown</option>
+              <option value="yes">Yes</option>
+            </select>
+          </div>
+          <div class="form-group" id="landlord-date-group" style="display:none">
+            <label>Date of landlord inspection <span class="required">*</span></label>
+            <input type="date" name="landlord_inspection_date" class="form-control"
+                   max="<%= new Date().toISOString().slice(0,10) %>">
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Disrepair Details -->
+      <div class="form-section">
+        <h2 class="section-title">3. Disrepair Details</h2>
+        <p class="text-muted">Select each affected room and the types of disrepair present. At least one room must be selected.</p>
+
+        <div id="disrepair-rooms">
+          <% const rooms = ['Hallway / Stairs','Living Room','Kitchen','Bedroom 1','Bedroom 2','Bedroom 3','Bedroom 4','Bathroom','Second Bathroom','External Areas','Garage / Outbuildings','Other']; %>
+          <% const categories = ['Damp','Mould','Ceiling leak','Roof leak','Cracking (walls)','Cracking (ceiling)','Window defect','Door defect','Heating failure','Hot water failure','Electrical issue','Flooring damage','Pest infestation','Structural issue','Kitchen unit defect','Bathroom fixture defect','Other']; %>
+
+          <% rooms.forEach((room, ri) => { %>
+          <div class="room-card" id="room-<%= ri %>">
+            <label class="room-header">
+              <input type="checkbox" class="room-checkbox" data-room="<%= ri %>" value="<%= room %>">
+              <span><%= room %></span>
+            </label>
+            <div class="room-detail" id="room-detail-<%= ri %>" style="display:none">
+              <div class="categories-grid">
+                <% categories.forEach(cat => { %>
+                <label class="category-label">
+                  <input type="checkbox" class="category-checkbox" data-room="<%= ri %>" value="<%= cat %>">
+                  <span><%= cat %></span>
+                </label>
+                <% }) %>
+              </div>
+              <div class="form-group">
+                <label>Notes for this room</label>
+                <textarea class="form-control room-notes" data-room="<%= ri %>" rows="2" placeholder="Additional details…"></textarea>
+              </div>
+            </div>
+          </div>
+          <% }) %>
+        </div>
+        <span class="field-error" id="disrepair-error"></span>
+      </div>
+
+      <!-- Section 4: Evidence Upload -->
+      <div class="form-section">
+        <h2 class="section-title">4. Evidence Upload</h2>
+        <div class="alert alert-info">Upload any supporting documents you have available. Property photographs, proof of identity and a signed claim questionnaire will be required before your case can be dispatched to a solicitor — these can also be uploaded after submission.</div>
+
+        <div class="upload-group">
+          <label class="upload-label">Property photographs <span class="required">*</span> (JPG/PNG/HEIC or PDF, max 20MB each)</label>
+          <input type="file" name="photos" id="photos-input" multiple accept=".jpg,.jpeg,.png,.heic,.pdf" class="upload-input">
+          <div id="photos-preview" class="upload-preview"></div>
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Videos (MP4/MOV, max 50MB each)</label>
+          <input type="file" name="videos" id="videos-input" multiple accept=".mp4,.mov" class="upload-input">
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Complaint correspondence (PDF/JPG/PNG/DOCX, max 10MB)</label>
+          <input type="file" name="complaint_docs" id="complaint-input" multiple accept=".pdf,.jpg,.jpeg,.png,.docx" class="upload-input">
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Tenancy agreement (PDF/DOCX, max 10MB)</label>
+          <input type="file" name="tenancy_agreement" id="tenancy-input" accept=".pdf,.docx" class="upload-input">
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Rent statement (PDF/JPG/PNG, max 10MB)</label>
+          <input type="file" name="rent_statement" id="rent-input" accept=".pdf,.jpg,.jpeg,.png" class="upload-input">
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Medical evidence (PDF/JPG/PNG, max 10MB) — only if health impact claimed</label>
+          <input type="file" name="medical_evidence" id="medical-input" multiple accept=".pdf,.jpg,.jpeg,.png" class="upload-input">
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Existing surveyor report (PDF/DOCX, max 10MB)</label>
+          <input type="file" name="existing_report" id="report-input" accept=".pdf,.docx" class="upload-input">
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Proof of identity <span class="required">*</span> (PDF/JPG/PNG, max 10MB) — passport, driving licence, etc.</label>
+          <input type="file" name="proof_of_identity" id="poi-input" accept=".pdf,.jpg,.jpeg,.png" class="upload-input">
+        </div>
+
+        <div class="upload-group">
+          <label class="upload-label">Proof of address <span class="required">*</span> (PDF/JPG/PNG, max 10MB) — utility bill, bank statement, etc.</label>
+          <input type="file" name="proof_of_address" id="poa-input" accept=".pdf,.jpg,.jpeg,.png" class="upload-input">
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" id="save-draft-btn" class="btn btn-outline">Save draft</button>
+        <button type="submit" id="submit-btn" class="btn btn-primary">Submit case</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<script>
+  // Conditional field visibility
+  document.getElementById('rent-arrears').addEventListener('change', function() {
+    document.getElementById('rent-arrears-notes').style.display = this.value === 'true' ? '' : 'none';
+  });
+  document.getElementById('prev-complaints').addEventListener('change', function() {
+    document.getElementById('complaint-date-group').style.display = this.value === 'true' ? '' : 'none';
+  });
+  document.getElementById('landlord-inspected').addEventListener('change', function() {
+    document.getElementById('landlord-date-group').style.display = this.value === 'yes' ? '' : 'none';
+  });
+
+  // Room checkboxes
+  document.querySelectorAll('.room-checkbox').forEach(cb => {
+    cb.addEventListener('change', function() {
+      const detail = document.getElementById('room-detail-' + this.dataset.room);
+      detail.style.display = this.checked ? '' : 'none';
+    });
+  });
+
+  // NI validation
+  document.querySelector('[name="client_ni"]').addEventListener('blur', function() {
+    const val = this.value.trim();
+    const valid = /^[A-CEGHJ-PR-TW-Z]{2}\d{6}[A-D]$/i.test(val);
+    document.getElementById('ni-error').textContent = valid || !val ? '' : 'NI number must be in format AB123456C';
+    this.classList.toggle('is-invalid', !valid && !!val);
+  });
+
+  // Draft auto-save
+  let draftSaveTimer;
+  const form = document.getElementById('case-form');
+
+  function collectFormData() {
+    const data = {};
+    new FormData(form).forEach((val, key) => { if (key !== 'draft_id') data[key] = val; });
+    // Add disrepair rooms
+    const rooms = [];
+    document.querySelectorAll('.room-checkbox:checked').forEach(cb => {
+      const ri = cb.dataset.room;
+      const cats = [...document.querySelectorAll(`.category-checkbox[data-room="${ri}"]:checked`)].map(c => c.value);
+      const notes = document.querySelector(`.room-notes[data-room="${ri}"]`)?.value || '';
+      rooms.push({ room: cb.value, categories: cats, notes });
+    });
+    data.disrepair_rooms = rooms;
+    return data;
+  }
+
+  async function saveDraft() {
+    const data = collectFormData();
+    const draftId = document.getElementById('draft-id').value;
+    if (draftId) data.draft_id = draftId;
+    const res = await fetch('/portal/new-case/draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      document.getElementById('draft-id').value = json.draft_id;
+    }
+  }
+
+  form.addEventListener('input', () => {
+    clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(saveDraft, 3000);
+  });
+
+  document.getElementById('save-draft-btn').addEventListener('click', saveDraft);
+
+  // Clear invalid state when user corrects a field
+  form.addEventListener('input', e => {
+    if (e.target.classList.contains('is-invalid')) e.target.classList.remove('is-invalid');
+  });
+
+  function scrollToError() {
+    const el = document.querySelector('.is-invalid, .field-error:not(:empty), .alert-error');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // Form submission
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const rooms = [...document.querySelectorAll('.room-checkbox:checked')];
+    if (rooms.length === 0) {
+      document.getElementById('disrepair-error').textContent = 'Please select at least one affected room with disrepair categories.';
+      document.getElementById('disrepair-error').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    document.getElementById('disrepair-error').textContent = '';
+
+    document.getElementById('submit-btn').disabled = true;
+    document.getElementById('submit-btn').textContent = 'Submitting…';
+
+    const formData = new FormData(form);
+
+    // Disrepair rooms as JSON string (multer will pass this through)
+    const disrepairRooms = [];
+    document.querySelectorAll('.room-checkbox:checked').forEach(cb => {
+      const ri = cb.dataset.room;
+      const cats = [...document.querySelectorAll(`.category-checkbox[data-room="${ri}"]:checked`)].map(c => c.value);
+      const notes = document.querySelector(`.room-notes[data-room="${ri}"]`)?.value || '';
+      disrepairRooms.push({ room: cb.value, categories: cats, notes });
+    });
+    formData.set('disrepair_rooms', JSON.stringify(disrepairRooms));
+
+    try {
+      const res = await fetch('/portal/new-case', { method: 'POST', body: formData });
+      const json = await res.json();
+
+      if (json.success) {
+        window.location.href = `/portal/cases/${json.case_id}?submitted=1`;
+      } else {
+        const alertEl = document.getElementById('form-alerts');
+        alertEl.innerHTML = `<div class="alert alert-error">${json.error || 'Submission failed. Please try again.'}</div>`;
+        if (json.fields && json.fields.length > 0) {
+          json.fields.forEach(f => {
+            const input = form.querySelector(`[name="${f}"]`);
+            if (input) input.classList.add('is-invalid');
+          });
+        }
+        alertEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        document.getElementById('submit-btn').disabled = false;
+        document.getElementById('submit-btn').textContent = 'Submit case';
+      }
+    } catch (err) {
+      document.getElementById('form-alerts').innerHTML = '<div class="alert alert-error">Network error. Please check your connection and try again.</div>';
+      document.getElementById('submit-btn').disabled = false;
+      document.getElementById('submit-btn').textContent = 'Submit case';
+    }
+  });
+</script>
+</body>
+</html>

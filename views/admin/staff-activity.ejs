@@ -1,0 +1,87 @@
+<%- include('../partials/head', { title: 'Staff Activity Log' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'staff-activity', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">Staff Activity Log</h1>
+    </div>
+
+    <!-- Filters -->
+    <form method="GET" class="filter-bar" style="margin-bottom:24px">
+      <div class="filter-group">
+        <label>User</label>
+        <select name="user_id" class="form-control form-control-sm">
+          <option value="">All staff</option>
+          <% staff.forEach(u => { %>
+          <option value="<%= u.user_id %>" <%= filters.user_id == u.user_id ? 'selected' : '' %>><%= u.full_name %></option>
+          <% }) %>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Action</label>
+        <input type="text" name="action" class="form-control form-control-sm" value="<%= filters.action || '' %>" placeholder="e.g. VIEW_CASE">
+      </div>
+      <div class="filter-group">
+        <label>From</label>
+        <input type="date" name="from_date" class="form-control form-control-sm" value="<%= filters.from_date || '' %>">
+      </div>
+      <div class="filter-group">
+        <label>To</label>
+        <input type="date" name="to_date" class="form-control form-control-sm" value="<%= filters.to_date || '' %>">
+      </div>
+      <div class="filter-group" style="align-self:flex-end">
+        <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+        <a href="/admin/staff-activity" class="btn btn-ghost btn-sm">Clear</a>
+      </div>
+    </form>
+
+    <div class="table-container">
+      <table class="data-table" style="font-size:0.85rem">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>User</th>
+            <th>Action</th>
+            <th>Resource</th>
+            <th>IP</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% entries.forEach(e => { %>
+          <tr>
+            <td class="text-muted" style="white-space:nowrap"><%= new Date(e.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'medium' }) %></td>
+            <td><strong><%= e.user_name || `#${e.user_id}` %></strong></td>
+            <td><code style="font-size:0.8rem"><%= e.action %></code></td>
+            <td class="text-muted">
+              <% if (e.resource_type && e.resource_id) { %>
+              <%= e.resource_type %> #<%= e.resource_id %>
+              <% } else if (e.resource_type) { %>
+              <%= e.resource_type %>
+              <% } else { %>
+              —
+              <% } %>
+            </td>
+            <td class="text-muted"><%= e.ip_address || '—' %></td>
+          </tr>
+          <% }) %>
+          <% if (entries.length === 0) { %>
+          <tr><td colspan="5" class="text-muted" style="text-align:center;padding:32px">No activity records found.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" style="margin-top:16px">
+      <% if (page > 1) { %>
+      <a href="?<%= new URLSearchParams({ ...filters, page: page - 1 }).toString() %>" class="btn btn-outline btn-sm">← Prev</a>
+      <% } %>
+      <span class="text-muted" style="padding:0 12px">Page <%= page %></span>
+      <% if (entries.length === 100) { %>
+      <a href="?<%= new URLSearchParams({ ...filters, page: page + 1 }).toString() %>" class="btn btn-outline btn-sm">Next →</a>
+      <% } %>
+    </div>
+  </main>
+</div>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<nav class="sidebar">
+  <div class="sidebar-brand">
+    <img src="/static/images/logo-white.png" alt="Systemize Solutions" class="sidebar-logo">
+  </div>
+  <ul class="nav-links">
+    <li><a href="/admin" class="<%= currentPage === 'dashboard' ? 'active' : '' %>">Dashboard</a></li>
+    <li><a href="/admin/cases" class="<%= currentPage === 'cases' ? 'active' : '' %>">All Cases</a></li>
+    <% if (user.role === 'senior_handler' || user.role === 'admin') { %>
+    <li><a href="/admin/payments" class="<%= currentPage === 'payments' ? 'active' : '' %>">Payments & MI</a></li>
+    <% } %>
+    <% if (user.role === 'admin') { %>
+    <li><a href="/admin/firms" class="<%= currentPage === 'firms' ? 'active' : '' %>">Solicitor Firms</a></li>
+    <li><a href="/admin/users" class="<%= currentPage === 'users' ? 'active' : '' %>">Users</a></li>
+    <li><a href="/admin/introducers" class="<%= currentPage === 'introducers' ? 'active' : '' %>">Introducers</a></li>
+    <li><a href="/admin/audit-log" class="<%= currentPage === 'audit-log' ? 'active' : '' %>">Audit Log</a></li>
+    <li><a href="/admin/staff-activity" class="<%= currentPage === 'staff-activity' ? 'active' : '' %>">Staff Activity</a></li>
+    <li><a href="/admin/gdpr" class="<%= currentPage === 'gdpr' ? 'active' : '' %>">GDPR & Data</a></li>
+    <% } %>
+  </ul>
+  <div class="sidebar-footer">
+    <span class="user-name"><%= user.fullName %></span>
+    <span class="user-role"><%= user.role.replace('_', ' ') %></span>
+    <div id="notif-bell" style="margin:8px 0 4px;position:relative">
+      <button onclick="toggleNotifDropdown()" class="btn-link" style="display:flex;align-items:center;gap:6px;color:#94a3b8;font-size:12px">
+        <span>&#x1F514;</span>
+        <span id="notif-count" style="display:none;background:#dc2626;color:white;border-radius:10px;padding:1px 6px;font-size:10px;font-weight:700"></span>
+        Notifications
+      </button>
+      <div id="notif-dropdown" style="display:none;position:absolute;bottom:32px;left:0;right:0;background:#1e293b;border:1px solid #334155;border-radius:6px;max-height:240px;overflow-y:auto;z-index:200">
+        <div id="notif-list" style="padding:8px 0;font-size:12px"></div>
+      </div>
+    </div>
+    <form action="/logout" method="POST">
+      <button type="submit" class="btn-link">Sign out</button>
+    </form>
+  </div>
+</nav>
+<script>
+  async function loadNotifications() {
+    try {
+      const r = await fetch('/admin/notifications');
+      if (!r.ok) return;
+      const j = await r.json();
+      const countEl = document.getElementById('notif-count');
+      const listEl = document.getElementById('notif-list');
+      if (j.unread > 0) {
+        countEl.textContent = j.unread;
+        countEl.style.display = 'inline';
+      }
+      listEl.innerHTML = j.notifications.length
+        ? j.notifications.map(n => `<div style="padding:8px 12px;border-bottom:1px solid #334155;cursor:pointer;color:${n.read ? '#64748b' : '#e2e8f0'}" onclick="markRead(${n.notification_id}, this)"><div>${n.message}</div><div style="color:#475569;font-size:10px;margin-top:2px">${new Date(n.created_at).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'})}</div></div>`).join('')
+        : '<div style="padding:12px;color:#64748b;text-align:center">No notifications</div>';
+    } catch(_) {}
+  }
+
+  async function markRead(id, el) {
+    el.style.color = '#64748b';
+    await fetch(`/admin/notifications/${id}/read`, { method: 'POST' }).catch(() => {});
+    await loadNotifications();
+  }
+
+  function toggleNotifDropdown() {
+    const d = document.getElementById('notif-dropdown');
+    d.style.display = d.style.display === 'none' ? 'block' : 'none';
+  }
+
+  document.addEventListener('click', e => {
+    if (!document.getElementById('notif-bell').contains(e.target)) {
+      document.getElementById('notif-dropdown').style.display = 'none';
+    }
+  });
+
+  loadNotifications();
+</script>

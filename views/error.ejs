@@ -1,0 +1,10 @@
+<%- include('partials/head', { title: 'Error' }) %>
+<div class="auth-page">
+  <div class="auth-card">
+    <h1>Error</h1>
+    <p class="text-danger"><%= message || 'An unexpected error occurred.' %></p>
+    <a href="javascript:history.back()" class="btn btn-outline">Go back</a>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<header class="portal-header">
+  <div class="header-brand">
+    <img src="/static/images/logo-black.png" alt="Systemize Solutions" class="portal-header-logo">
+    <span>Introducer Portal</span>
+  </div>
+  <nav class="portal-nav">
+    <a href="/portal" class="portal-nav-link <%= locals.currentPage === 'dashboard' ? 'active' : '' %>">Dashboard</a>
+    <a href="/portal/new-case" class="portal-nav-link <%= locals.currentPage === 'new-case' ? 'active' : '' %>">+ New Case</a>
+    <a href="/portal/payments" class="portal-nav-link <%= locals.currentPage === 'payments' ? 'active' : '' %>">Payments</a>
+  </nav>
+  <div class="header-user">
+    <% if (locals.user && locals.user.fullName) { %><span class="text-muted" style="font-size:13px"><%= user.fullName %></span><% } %>
+    <form action="/portal/logout" method="POST" style="display:inline">
+      <button type="submit" class="btn btn-sm btn-outline">Sign out</button>
+    </form>
+  </div>
+</header>

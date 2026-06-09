@@ -1,0 +1,887 @@
+<%- include('../partials/head', { title: caseData.reference }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'cases', user }) %>
+  <main class="admin-main case-detail-main">
+
+    <!-- Sticky header -->
+    <div class="case-sticky-header">
+      <div class="case-header-left">
+        <a href="/admin/cases" class="back-link">← Cases</a>
+        <h1><%= caseData.client_name %> &nbsp;<code class="case-ref"><%= caseData.reference %></code></h1>
+        <p class="case-address"><%= caseData.client_address_line1 %>, <%= caseData.client_town %>, <%= caseData.client_postcode %></p>
+      </div>
+      <div class="case-header-right">
+        <span class="status-badge status-<%= caseData.status %> status-xl"><%= caseData.status.replace(/_/g, ' ') %></span>
+        <% if (caseData.fraud_flag) { %><span class="badge badge-fraud-lg">FRAUD FLAG</span><% } %>
+        <% if (caseData.vulnerability_flag) { %><span class="badge badge-vuln-lg">VULNERABLE</span><% } %>
+        <% if (caseData.sla_deadline) {
+          const hoursLeft = (new Date(caseData.sla_deadline) - new Date()) / (1000*60*60);
+          const slaLabel = hoursLeft < 0 ? 'SLA BREACHED' : hoursLeft < 48 ? 'SLA APPROACHING' : '';
+          const slaClass = hoursLeft < 0 ? 'badge-danger' : 'badge-warning';
+          if (slaLabel) { %>
+        <span class="badge <%= slaClass %>"><%= slaLabel %></span>
+        <% } } %>
+      </div>
+    </div>
+
+    <div class="case-body">
+      <!-- LEFT: main content -->
+      <div class="case-main-col">
+
+        <!-- Section 1: Client & Property -->
+        <div class="case-section">
+          <h2>Client & Property Details</h2>
+          <div class="detail-grid-2col">
+            <div><strong>Full name:</strong> <%= caseData.client_name %></div>
+            <div><strong>Phone:</strong> <%= caseData.client_phone || '—' %></div>
+            <div><strong>Email:</strong> <%= caseData.client_email || '—' %></div>
+            <div><strong>Preferred contact:</strong> <%= caseData.client_preferred_contact || '—' %></div>
+            <div><strong>Landlord:</strong> <%= caseData.landlord_name %></div>
+            <div><strong>Property type:</strong> <%= caseData.property_type || '—' %></div>
+            <div><strong>Bedrooms:</strong> <%= caseData.bedrooms || '—' %></div>
+            <div><strong>Tenancy start:</strong> <%= caseData.tenancy_start ? new Date(caseData.tenancy_start).toLocaleDateString('en-GB') : '—' %></div>
+            <div><strong>Rent arrears:</strong> <%= caseData.rent_arrears ? 'Yes' : 'No' %></div>
+            <div><strong>Previous complaints:</strong> <%= caseData.previous_complaints ? 'Yes' : 'No' %></div>
+            <% if (caseData.vulnerability_notes) { %>
+            <div class="detail-full"><strong>Vulnerability notes:</strong> <span class="text-warning"><%= caseData.vulnerability_notes %></span></div>
+            <% } %>
+          </div>
+          <% if (user.role === 'admin' || user.role === 'senior_handler') { %>
+          <button class="btn btn-sm btn-outline" id="edit-details-btn" onclick="document.getElementById('edit-details').style.display='block';this.style.display='none'">Edit details</button>
+          <% } %>
+
+          <!-- Inline edit form -->
+          <div id="edit-details" style="display:none;margin-top:20px">
+            <h3 style="font-size:14px;font-weight:600;margin-bottom:12px">Edit case details</h3>
+            <form id="admin-edit-form">
+              <div class="detail-grid-2col" style="gap:12px">
+                <div class="form-group"><label>Full name *</label><input type="text" name="client_name" class="form-control" value="<%= caseData.client_name %>" required></div>
+                <div class="form-group"><label>Phone</label><input type="tel" name="client_phone" class="form-control" value="<%= caseData.client_phone || '' %>"></div>
+                <div class="form-group"><label>Email</label><input type="email" name="client_email" class="form-control" value="<%= caseData.client_email || '' %>"></div>
+                <div class="form-group"><label>Preferred contact</label>
+                  <select name="client_preferred_contact" class="form-control">
+                    <option value="">—</option>
+                    <% ['Phone','Email','Either'].forEach(o => { %><option value="<%= o %>" <%= caseData.client_preferred_contact===o?'selected':'' %>><%= o %></option><% }) %>
+                  </select>
+                </div>
+                <div class="form-group" style="grid-column:1/-1"><label>Address line 1 *</label><input type="text" name="client_address_line1" class="form-control" value="<%= caseData.client_address_line1 %>" required></div>
+                <div class="form-group" style="grid-column:1/-1"><label>Address line 2</label><input type="text" name="client_address_line2" class="form-control" value="<%= caseData.client_address_line2 || '' %>"></div>
+                <div class="form-group"><label>Town *</label><input type="text" name="client_town" class="form-control" value="<%= caseData.client_town %>" required></div>
+                <div class="form-group"><label>County</label><input type="text" name="client_county" class="form-control" value="<%= caseData.client_county || '' %>"></div>
+                <div class="form-group"><label>Postcode *</label><input type="text" name="client_postcode" class="form-control" value="<%= caseData.client_postcode %>" required></div>
+                <div class="form-group"><label>Vulnerability notes</label><textarea name="vulnerability_notes" class="form-control" rows="2"><%= caseData.vulnerability_notes || '' %></textarea></div>
+
+                <div class="form-group"><label>Landlord name *</label><input type="text" name="landlord_name" class="form-control" value="<%= caseData.landlord_name %>" required></div>
+                <div class="form-group"><label>Tenancy start</label><input type="date" name="tenancy_start" class="form-control" value="<%= caseData.tenancy_start ? new Date(caseData.tenancy_start).toISOString().slice(0,10) : '' %>"></div>
+                <div class="form-group"><label>Property type</label>
+                  <select name="property_type" class="form-control">
+                    <option value="">—</option>
+                    <% ['Flat','House','Maisonette','Bungalow','Studio','Other'].forEach(o => { %><option value="<%= o %>" <%= caseData.property_type===o?'selected':'' %>><%= o %></option><% }) %>
+                  </select>
+                </div>
+                <div class="form-group"><label>Bedrooms</label>
+                  <select name="bedrooms" class="form-control">
+                    <option value="">—</option>
+                    <% ['1','2','3','4','5+'].forEach(o => { %><option value="<%= o %>" <%= caseData.bedrooms===o?'selected':'' %>><%= o %></option><% }) %>
+                  </select>
+                </div>
+                <div class="form-group"><label>Rent arrears?</label>
+                  <select name="rent_arrears" class="form-control" id="ae-rent-arrears">
+                    <option value="false" <%= !caseData.rent_arrears?'selected':'' %>>No</option>
+                    <option value="true" <%= caseData.rent_arrears?'selected':'' %>>Yes</option>
+                  </select>
+                </div>
+                <div class="form-group" id="ae-arrears-notes-row" style="<%= caseData.rent_arrears?'':'display:none' %>">
+                  <label>Arrears notes</label><input type="text" name="rent_arrears_notes" class="form-control" value="<%= caseData.rent_arrears_notes || '' %>">
+                </div>
+                <div class="form-group"><label>Previous complaints?</label>
+                  <select name="previous_complaints" class="form-control" id="ae-prev-complaints">
+                    <option value="false" <%= !caseData.previous_complaints?'selected':'' %>>No</option>
+                    <option value="true" <%= caseData.previous_complaints?'selected':'' %>>Yes</option>
+                  </select>
+                </div>
+                <div class="form-group" id="ae-complaint-date-row" style="<%= caseData.previous_complaints?'':'display:none' %>">
+                  <label>Date of first complaint</label><input type="date" name="first_complaint_date" class="form-control" value="<%= caseData.first_complaint_date ? new Date(caseData.first_complaint_date).toISOString().slice(0,10) : '' %>">
+                </div>
+              </div>
+              <div style="display:flex;gap:10px;margin-top:14px">
+                <button type="submit" class="btn btn-sm btn-primary" id="admin-edit-save-btn">Save changes</button>
+                <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('edit-details').style.display='none';document.getElementById('edit-details-btn').style.display=''">Cancel</button>
+              </div>
+              <div id="admin-edit-alert" class="alert" style="display:none;margin-top:8px"></div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Section 2: Disrepair -->
+        <div class="case-section">
+          <h2>Disrepair Summary</h2>
+          <% if (disrepair.length > 0) { %>
+          <% disrepair.forEach(d => { %>
+          <div class="room-summary">
+            <strong><%= d.room %></strong>
+            <span class="categories"> — <%= Array.isArray(d.categories) ? d.categories.join(', ') : d.categories %></span>
+            <% if (d.notes) { %><p class="text-muted"><%= d.notes %></p><% } %>
+          </div>
+          <% }) %>
+          <% } else { %>
+          <p class="text-muted">No disrepair rooms recorded.</p>
+          <% } %>
+          <% if (user.role === 'admin' || user.role === 'senior_handler') { %>
+          <button class="btn btn-sm btn-outline" style="margin-top:12px" id="edit-disrepair-btn" onclick="document.getElementById('disrepair-edit-section').style.display='block';this.style.display='none'">Edit disrepair</button>
+          <div id="disrepair-edit-section" style="display:none;margin-top:16px">
+            <div id="admin-disrepair-list">
+              <% disrepair.forEach((d, i) => { %>
+              <div class="disrepair-edit-row">
+                <div class="detail-grid-2col" style="gap:8px;margin-bottom:6px">
+                  <div class="form-group"><label>Room</label><input type="text" class="form-control dr-room" value="<%= d.room %>"></div>
+                  <div class="form-group"><label>Issues (comma-separated)</label><input type="text" class="form-control dr-categories" value="<%= Array.isArray(d.categories) ? d.categories.join(', ') : d.categories %>"></div>
+                  <div class="form-group" style="grid-column:1/-1"><label>Notes</label><input type="text" class="form-control dr-notes" value="<%= d.notes || '' %>"></div>
+                </div>
+                <button type="button" class="btn btn-xs btn-danger" onclick="removeAdminDisrepairRow(this)">Remove</button>
+                <hr style="margin:6px 0">
+              </div>
+              <% }) %>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" onclick="addAdminDisrepairRow()">+ Add room</button>
+            <div style="display:flex;gap:8px;margin-top:12px">
+              <button type="button" class="btn btn-sm btn-primary" id="admin-disrepair-save-btn" onclick="saveAdminDisrepair()">Save disrepair</button>
+              <button type="button" class="btn btn-sm btn-outline" onclick="document.getElementById('disrepair-edit-section').style.display='none';document.getElementById('edit-disrepair-btn').style.display=''">Cancel</button>
+            </div>
+            <div id="admin-disrepair-alert" class="alert" style="display:none;margin-top:8px"></div>
+          </div>
+          <% } %>
+        </div>
+
+        <!-- Section 3: Documents -->
+        <div class="case-section">
+          <h2>Documents (<%= documents.length %> files)</h2>
+          <%
+            const adminDocSections = [
+              { key: 'audit',  label: 'Audit documents', types: ['claim_questionnaire','ni_confirmation','id_script_confirmation','existing_surveyor_report','complaint_correspondence','tenancy_agreement','rent_statement','medical_evidence'] },
+              { key: 'images', label: 'Images & videos',  types: ['photo','video'] },
+              { key: 'id',     label: 'Proof of identity', types: ['proof_of_identity'] },
+              { key: 'poa',    label: 'Proof of address',  types: ['proof_of_address'] },
+              { key: 'cfa',    label: 'CFA', types: ['cfa'] },
+              { key: 'other',  label: 'Other', types: ['other'] },
+            ];
+          %>
+          <% adminDocSections.forEach(section => { %>
+            <% const sectionDocs = documents.filter(d => section.types.includes(d.document_type)); %>
+            <% if (sectionDocs.length > 0) { %>
+            <div style="margin-bottom:16px">
+              <h4 style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin:0 0 6px"><%= section.label %></h4>
+              <div class="evidence-grid">
+                <% sectionDocs.forEach(doc => { %>
+                <div class="evidence-item">
+                  <span class="doc-type-label"><%= doc.document_type.replace(/_/g, ' ') %></span>
+                  <span class="doc-name"><%= doc.original_filename %></span>
+                  <span class="doc-meta text-muted"><%= doc.file_size_bytes ? Math.round(doc.file_size_bytes/1024) + ' KB' : '' %></span>
+                  <a href="/admin/cases/<%= caseData.case_id %>/documents/<%= doc.document_id %>/download" class="btn btn-xs btn-outline">Download</a>
+                </div>
+                <% }) %>
+              </div>
+            </div>
+            <% } %>
+          <% }) %>
+
+          <!-- Upload section (admin) -->
+          <% if (user.role === 'admin' || user.role === 'senior_handler') { %>
+          <div style="margin-top:16px;padding-top:16px;border-top:1px solid #e2e8f0">
+            <h4 style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#64748b;margin:0 0 10px">Upload document</h4>
+            <form id="admin-doc-upload-form" enctype="multipart/form-data" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <select name="document_type" class="form-control" style="width:200px" required>
+                <option value="">Select type…</option>
+                <option value="claim_questionnaire">Claim questionnaire</option>
+                <option value="proof_of_identity">Proof of identity</option>
+                <option value="proof_of_address">Proof of address</option>
+                <option value="cfa">CFA</option>
+                <option value="ni_confirmation">NI confirmation</option>
+                <option value="id_script_confirmation">ID script confirmation</option>
+                <option value="other">Other</option>
+              </select>
+              <input type="file" name="document" accept=".pdf,.docx,.jpg,.jpeg,.png" required style="font-size:13px">
+              <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+            </form>
+            <div id="admin-doc-upload-status" class="alert" style="display:none;margin-top:8px"></div>
+          </div>
+          <% } %>
+        </div>
+
+        <!-- Section 4: Status History -->
+        <div class="case-section">
+          <h2>Case History</h2>
+          <div class="timeline">
+            <% history.forEach(h => { %>
+            <div class="timeline-event">
+              <div class="timeline-dot"></div>
+              <div class="timeline-content">
+                <span class="timeline-status"><%= h.to_status.replace(/_/g, ' ') %></span>
+                <span class="timeline-by text-muted">by <%= h.changed_by_name || 'System' %></span>
+                <span class="timeline-date text-muted"><%= new Date(h.changed_at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) %></span>
+                <% if (h.notes) { %><p class="timeline-notes"><%= h.notes %></p><% } %>
+                <% if (h.rejection_reason) { %><p class="timeline-reason text-danger">Reason: <%= h.rejection_reason %></p><% } %>
+              </div>
+            </div>
+            <% }) %>
+          </div>
+        </div>
+
+        <!-- Section 5: Internal Notes -->
+        <div class="case-section">
+          <h2>Internal Notes</h2>
+          <div class="notes-thread">
+            <% notes.forEach(n => { %>
+            <div class="note-item">
+              <div class="note-header"><strong><%= n.author_name %></strong> <span class="text-muted"><%= new Date(n.created_at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) %></span></div>
+              <p class="note-content"><%= n.content %></p>
+            </div>
+            <% }) %>
+          </div>
+          <div class="note-compose">
+            <textarea id="new-note" class="form-control" rows="3" placeholder="Add internal note…"></textarea>
+            <button class="btn btn-sm btn-primary" onclick="addNote()">Add note</button>
+          </div>
+        </div>
+
+        <!-- Section 6: Introducer Messages -->
+        <div class="case-section">
+          <h2>Introducer Messages</h2>
+          <div class="message-thread">
+            <% messages.forEach(m => { %>
+            <div class="message-bubble <%= m.sender_role === 'introducer' ? 'message-from-introducer' : 'message-from-staff' %>">
+              <span class="message-sender text-muted"><%= m.sender_name %> (<%= m.sender_role %>)</span>
+              <p><%= m.message_text %></p>
+              <span class="message-time text-muted"><%= new Date(m.created_at).toLocaleString('en-GB', { timeZone: 'Europe/London' }) %></span>
+            </div>
+            <% }) %>
+          </div>
+          <div class="message-compose">
+            <textarea id="new-message" class="form-control" rows="3" placeholder="Send message to introducer…"></textarea>
+            <button class="btn btn-sm btn-primary" id="send-message-btn" onclick="sendMessage()">Send message</button>
+            <div id="message-alert" class="alert" style="display:none;margin-top:8px"></div>
+          </div>
+        </div>
+
+        <!-- Section 7: SEP Triage Panel -->
+        <% if (['accepted','sent_to_triage','survey_completed','cfa_sent','retained','sent_to_solicitor','with_solicitor','signed_up','paid'].includes(caseData.status)) { %>
+        <div class="case-section" id="triage-panel">
+          <h2>SEP Triage</h2>
+          <% if (!caseData.sep_triage_reference) { %>
+          <button class="btn btn-primary" id="instruct-triage-btn"
+                  <% const photoCount = documents.filter(d => d.document_type === 'photo').length; %>
+                  <%= photoCount < 3 ? 'disabled title="At least 3 photographs required"' : '' %>>
+            Instruct Triage
+          </button>
+          <% if (photoCount < 3) { %><p class="text-warning">Requires at least 3 photographs. Currently have <%= photoCount %>.</p><% } %>
+          <% } else { %>
+          <dl class="meta-list">
+            <dt>SEP Reference</dt><dd><code><%= caseData.sep_triage_reference %></code></dd>
+            <dt>Instructed</dt><dd><%= caseData.sep_instructed_at ? new Date(caseData.sep_instructed_at).toLocaleString('en-GB') : '—' %></dd>
+            <dt>Stage</dt><dd><%= caseData.sep_triage_stage || 'Awaiting update' %></dd>
+            <% if (caseData.sep_report_received_at) { %>
+            <dt>Report received</dt><dd><%= new Date(caseData.sep_report_received_at).toLocaleString('en-GB') %></dd>
+            <% } %>
+          </dl>
+
+          <% if (triage) { %>
+          <div class="triage-docs">
+            <% if (!triage.report_received_at) { %>
+            <p class="text-muted" style="font-size:13px">⏳ Awaiting report from SEP — this page will update automatically when the report is received.</p>
+            <% } else { %>
+            <p style="font-size:13px;color:#22c55e;margin-bottom:8px">✓ Report received <%= new Date(triage.report_received_at).toLocaleString('en-GB') %></p>
+            <% if (triage.docx_path) { %>
+            <a href="/admin/cases/<%= caseData.case_id %>/triage/docx" class="btn btn-sm btn-outline">Download Triage Report (Word)</a>
+            <% } %>
+            <% } %>
+          </div>
+          <% } %>
+          <% } %>
+        </div>
+        <% } %>
+
+        <!-- CFA Panel -->
+        <% if (['accepted','sent_to_triage','survey_completed','cfa_sent','retained','sent_to_solicitor','with_solicitor','signed_up','paid'].includes(caseData.status)) { %>
+        <div class="case-section" id="cfa-panel">
+          <h2>CFA (Conditional Fee Agreement)</h2>
+          <% if (!caseData.cfa_sent_at) { %>
+          <p class="text-muted" style="font-size:13px">CFA has not been sent to the client yet.</p>
+          <button class="btn btn-primary" id="mark-cfa-sent-btn">Mark CFA sent</button>
+          <% } else { %>
+          <p class="text-success">✓ CFA sent: <%= new Date(caseData.cfa_sent_at).toLocaleString('en-GB') %></p>
+          <% const cfaDoc = documents.find(d => d.document_type === 'cfa'); %>
+          <% if (!cfaDoc) { %>
+          <p class="text-muted" style="font-size:13px;margin-top:8px">Awaiting signed CFA from client.</p>
+          <form id="cfa-upload-form" enctype="multipart/form-data" style="margin-top:10px;display:flex;align-items:center;gap:10px">
+            <input type="file" name="document" accept=".pdf,.docx" required style="font-size:13px">
+            <input type="hidden" name="document_type" value="cfa">
+            <button type="submit" class="btn btn-sm btn-primary">Upload signed CFA</button>
+          </form>
+          <% } else { %>
+          <p class="text-success" style="margin-top:8px">✓ Signed CFA received: <strong><%= cfaDoc.original_filename %></strong></p>
+          <% if (caseData.status !== 'retained' && caseData.status !== 'sent_to_solicitor' && caseData.status !== 'with_solicitor' && caseData.status !== 'paid') { %>
+          <button class="btn btn-sm btn-success" id="mark-retained-btn" style="margin-top:8px">Mark as Retained</button>
+          <% } %>
+          <% } %>
+          <% } %>
+        </div>
+        <% } %>
+
+        <!-- Section 8: Dispatch Panel -->
+        <% if (['retained','sent_to_solicitor','with_solicitor','signed_up','paid'].includes(caseData.status)) { %>
+        <div class="case-section" id="dispatch-panel">
+          <h2>Legal Pack & Dispatch</h2>
+
+          <div class="pack-completeness">
+            <h3>Pack Completeness</h3>
+            <% if (packComplete) { %>
+            <p class="text-success">✓ All required documents present</p>
+            <% } else { %>
+            <p class="text-danger">Missing documents:</p>
+            <ul>
+              <% missingDocs.forEach(d => { %><li><%= d %></li><% }) %>
+            </ul>
+            <% } %>
+          </div>
+
+          <div class="firm-assignment">
+            <h3>Solicitor Firm</h3>
+            <select id="firm-select" class="form-control" style="max-width:300px">
+              <option value="">Select firm…</option>
+              <% firms.forEach(f => { %>
+              <option value="<%= f.firm_id %>" <%= caseData.firm_id == f.firm_id ? 'selected' : '' %>
+                      data-mode="<%= f.dispatch_mode %>">
+                <%= f.firm_name %>
+                <% if (f.auto_assign_london) { %>(London)<% } %>
+              </option>
+              <% }) %>
+            </select>
+            <button class="btn btn-sm btn-outline" onclick="assignFirm()">Save firm</button>
+            <% if (caseData.firm_id) { %>
+            <span class="dispatch-mode-badge">Mode: <%= caseData.dispatch_mode === 'api_push' ? 'API Push' : 'Secure Link' %></span>
+            <% } %>
+          </div>
+
+          <div class="form-group" style="margin:16px 0">
+            <label class="checkbox-label" style="display:flex;align-items:center;gap:8px;font-size:14px">
+              <input type="checkbox" id="id-script-checkbox"
+                     <%= caseData.id_script_agreed ? 'checked' : '' %>
+                     onchange="confirmIdScript(this.checked)">
+              <span>I confirm the SEP ID script has been read to and agreed by the client</span>
+              <% if (caseData.id_script_agreed) { %><span style="color:#16a34a;font-size:12px">✓ Confirmed</span><% } %>
+            </label>
+          </div>
+
+          <button class="btn btn-primary btn-dispatch"
+                  id="dispatch-btn"
+                  <%= (!packComplete || !caseData.firm_id) ? 'disabled' : '' %>
+                  <% if (!packComplete) { %> title="Pack incomplete: <%= missingDocs.join(', ') %>"<% } %>
+                  <% if (!caseData.firm_id) { %> title="No firm assigned"<% } %>>
+            Dispatch Case Pack
+          </button>
+
+          <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border)">
+            <button class="btn btn-sm btn-outline" id="gen-link-btn" onclick="generateManualLink()">Generate manual download link</button>
+            <p class="text-muted" style="font-size:12px;margin-top:4px">Builds the pack and creates a shareable download link without changing case status. Use this to send manually via email or WhatsApp.</p>
+            <div id="gen-link-output" style="display:none;margin-top:8px">
+              <input type="text" id="gen-link-url" class="form-control form-control-sm" readonly
+                style="font-size:12px;font-family:monospace;background:#f0fdf4;border-color:#86efac">
+              <div style="display:flex;gap:8px;margin-top:6px;align-items:center">
+                <button class="btn btn-sm btn-primary" onclick="copyGenLink()">Copy link</button>
+                <span id="gen-link-copied" style="display:none;color:#16a34a;font-size:13px">✓ Copied!</span>
+                <span id="gen-link-expiry" class="text-muted" style="font-size:12px"></span>
+              </div>
+            </div>
+            <div id="gen-link-alert" class="alert alert-error" style="display:none;margin-top:8px"></div>
+          </div>
+
+          <% if (dispatches.length > 0) { %>
+          <div class="dispatch-history">
+            <h3>Dispatch History</h3>
+            <% dispatches.forEach(d => { %>
+            <div class="dispatch-event">
+              <span class="dispatch-badge dispatch-<%= d.status %>"><%= d.status %></span>
+              <span class="text-muted"><%= new Date(d.dispatched_at).toLocaleString('en-GB') %></span>
+              <% if (d.dispatch_mode === 'secure_link') { %>
+              <% if (d.pack_token && (d.status === 'sent' || d.status === 'downloaded')) { %>
+              <div class="pack-link-row" style="margin:6px 0">
+                <input type="text" class="form-control form-control-sm" id="pack-link-<%= d.dispatch_id %>"
+                  value="<%= process.env.BASE_URL || 'http://localhost:3000' %>/pack/download/<%= d.pack_token %>"
+                  readonly style="font-size:12px;font-family:monospace;background:#f8fafc">
+                <button class="btn btn-xs btn-outline" onclick="copyPackLink('<%= d.dispatch_id %>')">Copy link</button>
+                <span class="text-muted" style="font-size:11px">Expires: <%= new Date(d.pack_expires_at).toLocaleDateString('en-GB') %></span>
+              </div>
+              <% } %>
+              <% if (d.pack_downloaded_at) { %><span class="text-success" style="font-size:12px">✓ Downloaded <%= new Date(d.pack_downloaded_at).toLocaleString('en-GB') %></span><% } %>
+              <% if ((user.role === 'admin' || user.role === 'senior_handler') && (d.status === 'sent' || d.status === 'downloaded')) { %>
+              <button class="btn btn-xs btn-danger" onclick="revokeLink(<%= d.dispatch_id %>)">Revoke</button>
+              <% } %>
+              <% } else { %>
+              <span class="text-muted">API push — response: <%= d.api_response_code || '—' %></span>
+              <% } %>
+            </div>
+            <% }) %>
+          </div>
+          <% } %>
+        </div>
+        <% } %>
+
+        <!-- Fraud Review Panel — admin/senior_handler only -->
+        <% if (caseData.fraud_flag && !caseData.fraud_reviewed && (user.role === 'admin' || user.role === 'senior_handler')) { %>
+        <div class="case-section panel-urgent">
+          <h2>⚠ Fraud Review Required</h2>
+          <p>This case was automatically flagged. Reason<%= fraudFlags.length > 1 ? 's' : '' %>:</p>
+          <ul style="margin:8px 0 16px;padding-left:20px;font-size:13px">
+            <% fraudFlags.forEach(f => { %>
+            <li>
+              <% if (f.flag_type === 'ni_match') { %>
+                <strong>Duplicate NI number</strong> — matches case <code><%= f.matched_reference %></code> (<%= f.matched_client_name %>)
+              <% } else if (f.flag_type === 'name_postcode_match') { %>
+                <strong>Exact name &amp; postcode match</strong> — matches case <code><%= f.matched_reference %></code> (<%= f.matched_client_name %>)
+              <% } else if (f.flag_type === 'name_fuzzy_match') { %>
+                <strong>Similar name at same postcode</strong> — close match to case <code><%= f.matched_reference %></code> (<%= f.matched_client_name %>)
+              <% } else if (f.flag_type === 'phash_match') { %>
+                <strong>Duplicate photograph detected</strong> — image previously submitted on case <code><%= f.matched_reference %></code>
+              <% } else { %>
+                <strong><%= f.flag_type.replace(/_/g, ' ') %></strong><% if (f.matched_reference) { %> — matches case <code><%= f.matched_reference %></code><% } %>
+              <% } %>
+              <span class="text-muted" style="font-size:11px;margin-left:6px">Flagged <%= new Date(f.raised_at).toLocaleString('en-GB') %></span>
+            </li>
+            <% }) %>
+          </ul>
+          <div class="fraud-actions">
+            <button class="btn btn-success" onclick="handleFraud('clear')">Clear — Not fraud, proceed normally</button>
+            <button class="btn btn-danger" onclick="handleFraud('confirm')">Confirm fraud — Reject case</button>
+          </div>
+        </div>
+        <% } %>
+
+      </div>
+
+      <!-- RIGHT: action sidebar -->
+      <div class="case-sidebar">
+        <div class="sidebar-card">
+          <h3>Case Details</h3>
+          <dl class="meta-list">
+            <dt>Introducer</dt><dd><%= caseData.introducer_company %></dd>
+            <dt>Assigned handler</dt>
+            <dd>
+              <% if (user.role !== 'introducer') { %>
+              <select id="handler-select" class="form-control form-control-sm">
+                <option value="">Unassigned</option>
+                <!-- Populated dynamically or server-rendered -->
+              </select>
+              <button class="btn btn-xs btn-outline" onclick="assignHandler()">Assign</button>
+              <% } else { %><%= caseData.handler_name || 'Unassigned' %><% } %>
+            </dd>
+            <dt>Submitted</dt><dd><%= new Date(caseData.submitted_at).toLocaleDateString('en-GB') %></dd>
+            <% if (caseData.sla_deadline) { %>
+            <dt>SLA deadline</dt><dd><%= new Date(caseData.sla_deadline).toLocaleDateString('en-GB') %></dd>
+            <% } %>
+          </dl>
+        </div>
+
+        <!-- Status actions -->
+        <div class="sidebar-card">
+          <h3>Actions</h3>
+          <div class="action-buttons">
+            <% if (['submitted','awaiting_review','pending_fraud_review'].includes(caseData.status)) { %>
+            <button class="btn btn-success btn-block" onclick="changeStatus('accepted')">Accept Case</button>
+            <button class="btn btn-danger btn-block" onclick="promptReject()">Reject Case</button>
+            <% } %>
+            <% if (caseData.status === 'accepted') { %>
+            <button class="btn btn-danger btn-block" onclick="promptReject()">Reject Case</button>
+            <% } %>
+            <% if (!['rejected','paid','clawback'].includes(caseData.status)) { %>
+            <button class="btn btn-outline btn-block" onclick="promptMoreInfo()">Request More Info</button>
+            <% } %>
+            <% if (caseData.status === 'sent_to_solicitor') { %>
+            <button class="btn btn-success btn-block" onclick="changeStatus('signed_up')">Mark Signed Up</button>
+            <% } %>
+            <% if (user.role === 'admin' || user.role === 'senior_handler') { %>
+            <% if (caseData.status === 'signed_up') { %>
+            <button class="btn btn-success btn-block" onclick="changeStatus('paid')">Mark Paid</button>
+            <button class="btn btn-warning btn-block" onclick="changeStatus('clawback')">Clawback</button>
+            <% } %>
+            <% } %>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reject modal -->
+    <div id="reject-modal" class="modal" style="display:none">
+      <div class="modal-content">
+        <h3>Reject Case</h3>
+        <select id="rejection-reason" class="form-control">
+          <option value="">Select reason…</option>
+          <option>Case does not meet viability criteria</option>
+          <option>Insufficient evidence provided</option>
+          <option>Duplicate case</option>
+          <option>Client not eligible</option>
+          <option>Client withdrew</option>
+          <option>Fraud confirmed</option>
+          <option>Property not qualifying</option>
+        </select>
+        <div class="modal-actions">
+          <button class="btn btn-danger" onclick="confirmReject()">Confirm Rejection</button>
+          <button class="btn btn-outline" onclick="document.getElementById('reject-modal').style.display='none'">Cancel</button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+  const caseId = <%= caseData.case_id %>;
+
+  async function changeStatus(newStatus, opts = {}) {
+    const body = { new_status: newStatus, ...opts };
+    const res = await fetch(`/admin/cases/${caseId}/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) window.location.reload();
+    else {
+      const j = await res.json();
+      alert(j.error || 'Failed to update status.');
+    }
+  }
+
+  function promptReject() { document.getElementById('reject-modal').style.display = 'flex'; }
+  function confirmReject() {
+    const reason = document.getElementById('rejection-reason').value;
+    if (!reason) { alert('Please select a rejection reason.'); return; }
+    changeStatus('rejected', { rejection_reason: reason });
+  }
+
+  async function addNote() {
+    const content = document.getElementById('new-note').value.trim();
+    if (!content) return;
+    const res = await fetch(`/admin/cases/${caseId}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ content }),
+    });
+    if (res.ok) window.location.reload();
+  }
+
+  async function sendMessage() {
+    const text = document.getElementById('new-message').value.trim();
+    if (!text) return;
+    const btn = document.getElementById('send-message-btn');
+    const alertEl = document.getElementById('message-alert');
+    btn.disabled = true;
+    btn.textContent = 'Sending…';
+    try {
+      const res = await fetch(`/admin/cases/${caseId}/messages`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message_text: text }),
+      });
+      const j = await res.json();
+      if (res.ok) {
+        window.location.reload();
+      } else {
+        alertEl.className = 'alert alert-error';
+        alertEl.textContent = j.error || 'Failed to send message.';
+        alertEl.style.display = '';
+        btn.disabled = false;
+        btn.textContent = 'Send message';
+      }
+    } catch (_) {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = 'Network error — please try again.';
+      alertEl.style.display = '';
+      btn.disabled = false;
+      btn.textContent = 'Send message';
+    }
+  }
+
+  async function confirmIdScript(agreed) {
+    const res = await fetch(`/admin/cases/${caseId}/id-script`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agreed }),
+    });
+    if (res.ok) window.location.reload();
+    else { document.getElementById('id-script-checkbox').checked = !agreed; alert('Failed to save.'); }
+  }
+
+  async function assignFirm() {
+    const firmId = document.getElementById('firm-select').value;
+    if (!firmId) return;
+    const res = await fetch(`/admin/cases/${caseId}/assign-firm`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ firm_id: firmId }),
+    });
+    if (res.ok) window.location.reload();
+  }
+
+  async function assignHandler() {
+    const handlerId = document.getElementById('handler-select').value;
+    if (!handlerId) return;
+    const res = await fetch(`/admin/cases/${caseId}/assign-handler`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ handler_id: handlerId }),
+    });
+    if (res.ok) window.location.reload();
+  }
+
+  async function handleFraud(action) {
+    const res = await fetch(`/admin/cases/${caseId}/flag-fraud`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action }),
+    });
+    if (res.ok) window.location.reload();
+  }
+
+  function copyPackLink(dispatchId) {
+    const input = document.getElementById('pack-link-' + dispatchId);
+    input.select();
+    document.execCommand('copy');
+    const btn = input.nextElementSibling;
+    btn.textContent = '✓ Copied';
+    setTimeout(() => btn.textContent = 'Copy link', 2000);
+  }
+
+  async function generateManualLink() {
+    const btn = document.getElementById('gen-link-btn');
+    const alertEl = document.getElementById('gen-link-alert');
+    btn.disabled = true;
+    btn.textContent = 'Building pack…';
+    alertEl.style.display = 'none';
+    try {
+      const res = await fetch(`/admin/cases/${caseId}/generate-link`, { method: 'POST' });
+      const j = await res.json();
+      if (res.ok) {
+        document.getElementById('gen-link-url').value = j.url;
+        document.getElementById('gen-link-expiry').textContent = 'Expires: ' + j.expires;
+        document.getElementById('gen-link-output').style.display = '';
+        btn.textContent = 'Regenerate link';
+        btn.disabled = false;
+      } else {
+        alertEl.textContent = j.error || 'Failed to generate link.';
+        alertEl.style.display = '';
+        btn.textContent = 'Generate manual download link';
+        btn.disabled = false;
+      }
+    } catch (_) {
+      alertEl.textContent = 'Network error — please try again.';
+      alertEl.style.display = '';
+      btn.textContent = 'Generate manual download link';
+      btn.disabled = false;
+    }
+  }
+
+  function copyGenLink() {
+    const input = document.getElementById('gen-link-url');
+    input.select();
+    document.execCommand('copy');
+    const copied = document.getElementById('gen-link-copied');
+    copied.style.display = '';
+    setTimeout(() => copied.style.display = 'none', 2000);
+  }
+
+  async function revokeLink(dispatchId) {
+    const reason = prompt('Enter reason for revocation (optional):') || '';
+    const res = await fetch(`/admin/dispatch/${dispatchId}/revoke`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    });
+    if (res.ok) window.location.reload();
+  }
+
+  function addAdminDisrepairRow() {
+    const list = document.getElementById('admin-disrepair-list');
+    const div = document.createElement('div');
+    div.className = 'disrepair-edit-row';
+    div.innerHTML = `<div class="detail-grid-2col" style="gap:8px;margin-bottom:6px">
+      <div class="form-group"><label>Room</label><input type="text" class="form-control dr-room"></div>
+      <div class="form-group"><label>Issues (comma-separated)</label><input type="text" class="form-control dr-categories"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Notes</label><input type="text" class="form-control dr-notes"></div>
+    </div><button type="button" class="btn btn-xs btn-danger" onclick="removeAdminDisrepairRow(this)">Remove</button><hr style="margin:6px 0">`;
+    list.appendChild(div);
+  }
+  function removeAdminDisrepairRow(btn) { btn.closest('.disrepair-edit-row').remove(); }
+  async function saveAdminDisrepair() {
+    const rows = document.querySelectorAll('#admin-disrepair-list .disrepair-edit-row');
+    const rooms = [];
+    rows.forEach(row => {
+      const room = row.querySelector('.dr-room').value.trim();
+      const cats = row.querySelector('.dr-categories').value.trim();
+      const notes = row.querySelector('.dr-notes').value.trim();
+      if (room) rooms.push({ room, categories: cats.split(',').map(c => c.trim()).filter(Boolean), notes: notes || null });
+    });
+    const alertEl = document.getElementById('admin-disrepair-alert');
+    const saveBtn = document.getElementById('admin-disrepair-save-btn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving…';
+    const res = await fetch(`/admin/cases/${caseId}/edit-disrepair`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rooms }),
+    });
+    const j = await res.json();
+    if (res.ok) { window.location.reload(); }
+    else {
+      alertEl.className = 'alert alert-error';
+      alertEl.textContent = j.error || 'Failed to save.';
+      alertEl.style.display = '';
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save disrepair';
+    }
+  }
+
+  async function reconvertPdf() {
+    const res = await fetch(`/admin/cases/${caseId}/reconvert-triage-pdf`, { method: 'POST' });
+    const j = await res.json();
+    if (j.success) { alert('PDF reconverted successfully.'); window.location.reload(); }
+    else alert('Reconversion failed: ' + j.error);
+  }
+
+  // Instruct triage
+  const triageBtn = document.getElementById('instruct-triage-btn');
+  if (triageBtn) {
+    triageBtn.addEventListener('click', async () => {
+      triageBtn.disabled = true;
+      triageBtn.textContent = 'Instructing…';
+      const res = await fetch(`/admin/triage/${caseId}/instruct`, { method: 'POST' });
+      const j = await res.json();
+      if (j.success) { alert('Triage instructed. Reference: ' + j.triage_reference); window.location.reload(); }
+      else { alert('Triage instruction failed: ' + j.error); triageBtn.disabled = false; triageBtn.textContent = 'Instruct Triage'; }
+    });
+  }
+
+  // Dispatch
+  const dispatchBtn = document.getElementById('dispatch-btn');
+  if (dispatchBtn) {
+    dispatchBtn.addEventListener('click', async () => {
+      if (!confirm('Dispatch the case pack to the assigned firm?')) return;
+      dispatchBtn.disabled = true;
+      dispatchBtn.textContent = 'Dispatching…';
+      const res = await fetch(`/admin/dispatch/${caseId}`, { method: 'POST' });
+      const j = await res.json();
+      if (j.success) { alert('Case pack dispatched successfully.'); window.location.reload(); }
+      else { alert('Dispatch failed: ' + j.error); dispatchBtn.disabled = false; dispatchBtn.textContent = 'Dispatch Case Pack'; }
+    });
+  }
+
+  // Admin case edit form
+  const adminEditForm = document.getElementById('admin-edit-form');
+  if (adminEditForm) {
+    adminEditForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('admin-edit-save-btn');
+      const alertEl = document.getElementById('admin-edit-alert');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving…';
+      const data = Object.fromEntries(new FormData(e.target).entries());
+      const res = await fetch(`/admin/cases/${caseId}/edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      const j = await res.json();
+      if (res.ok) {
+        window.location.reload();
+      } else {
+        alertEl.className = 'alert alert-error';
+        alertEl.textContent = j.error || 'Failed to save.';
+        alertEl.style.display = '';
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save changes';
+      }
+    });
+  }
+
+  // Conditional fields in admin edit form
+  const aeRentArrears = document.getElementById('ae-rent-arrears');
+  if (aeRentArrears) {
+    aeRentArrears.addEventListener('change', () => {
+      document.getElementById('ae-arrears-notes-row').style.display = aeRentArrears.value === 'true' ? '' : 'none';
+    });
+  }
+  const aePrevComplaints = document.getElementById('ae-prev-complaints');
+  if (aePrevComplaints) {
+    aePrevComplaints.addEventListener('change', () => {
+      document.getElementById('ae-complaint-date-row').style.display = aePrevComplaints.value === 'true' ? '' : 'none';
+    });
+  }
+
+  // Admin document upload
+  const adminDocForm = document.getElementById('admin-doc-upload-form');
+  if (adminDocForm) {
+    adminDocForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('admin-doc-upload-status');
+      const formData = new FormData(adminDocForm);
+      const btn = adminDocForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Uploading…';
+      const res = await fetch(`/admin/cases/${caseId}/upload-document`, { method: 'POST', body: formData });
+      const j = await res.json();
+      if (res.ok) {
+        statusEl.className = 'alert alert-success';
+        statusEl.textContent = 'Document uploaded.';
+        statusEl.style.display = '';
+        setTimeout(() => window.location.reload(), 800);
+      } else {
+        statusEl.className = 'alert alert-error';
+        statusEl.textContent = j.error || 'Upload failed.';
+        statusEl.style.display = '';
+        btn.disabled = false;
+        btn.textContent = 'Upload';
+      }
+    });
+  }
+
+  // Mark CFA sent
+  const cfaSentBtn = document.getElementById('mark-cfa-sent-btn');
+  if (cfaSentBtn) {
+    cfaSentBtn.addEventListener('click', async () => {
+      if (!confirm('Confirm CFA has been sent to the client?')) return;
+      cfaSentBtn.disabled = true;
+      cfaSentBtn.textContent = 'Saving…';
+      const res = await fetch(`/admin/cases/${caseId}/mark-cfa-sent`, { method: 'POST' });
+      if (res.ok) window.location.reload();
+      else { alert('Failed to mark CFA sent.'); cfaSentBtn.disabled = false; cfaSentBtn.textContent = 'Mark CFA sent'; }
+    });
+  }
+
+  // Mark retained
+  const retainedBtn = document.getElementById('mark-retained-btn');
+  if (retainedBtn) {
+    retainedBtn.addEventListener('click', async () => {
+      if (!confirm('Mark this case as Retained? This confirms the signed CFA is on file.')) return;
+      retainedBtn.disabled = true;
+      const res = await fetch(`/admin/cases/${caseId}/mark-retained`, { method: 'POST' });
+      if (res.ok) window.location.reload();
+      else { alert('Failed to mark case as retained.'); retainedBtn.disabled = false; }
+    });
+  }
+
+  // CFA upload form (admin uploads signed CFA)
+  const cfaUploadForm = document.getElementById('cfa-upload-form');
+  if (cfaUploadForm) {
+    cfaUploadForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const formData = new FormData(cfaUploadForm);
+      const btn = cfaUploadForm.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      btn.textContent = 'Uploading…';
+      const res = await fetch(`/admin/cases/${caseId}/upload-document`, { method: 'POST', body: formData });
+      const j = await res.json();
+      if (res.ok) window.location.reload();
+      else { alert('Upload failed: ' + j.error); btn.disabled = false; btn.textContent = 'Upload signed CFA'; }
+    });
+  }
+</script>
+</body>
+</html>

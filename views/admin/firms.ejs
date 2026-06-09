@@ -1,0 +1,214 @@
+<%- include('../partials/head', { title: 'Solicitor Firms' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'firms', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">Solicitor Firms</h1>
+      <button class="btn btn-primary" onclick="document.getElementById('add-firm-modal').style.display='flex'">+ Add Firm</button>
+    </div>
+
+    <div class="table-container">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Firm Name</th>
+            <th>Contact</th>
+            <th>Mode</th>
+            <th>London</th>
+            <th>Expiry</th>
+            <th>Dispatches</th>
+            <th>Downloaded</th>
+            <th>Last Dispatch</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% firms.forEach(f => { %>
+          <tr>
+            <td><strong><%= f.firm_name %></strong></td>
+            <td>
+              <div><%= f.contact_name || '—' %></div>
+              <div class="text-muted"><%= f.contact_email %></div>
+            </td>
+            <td><span class="dispatch-badge dispatch-sent"><%= f.dispatch_mode === 'api_push' ? 'API Push' : 'Secure Link' %></span></td>
+            <td><%= f.auto_assign_london ? '✓ Auto' : '—' %></td>
+            <td><%= f.link_expiry_days %> days</td>
+            <td><%= f.total_dispatches || 0 %></td>
+            <td><%= f.total_downloaded || 0 %></td>
+            <td class="text-muted"><%= f.last_dispatch_at ? new Date(f.last_dispatch_at).toLocaleDateString('en-GB') : '—' %></td>
+            <td><span class="status-badge <%= f.active ? 'status-accepted' : 'status-rejected' %>"><%= f.active ? 'Active' : 'Inactive' %></span></td>
+            <td>
+              <button class="btn btn-xs btn-outline" onclick="editFirm(<%= JSON.stringify(f).replace(/</g, '\\u003c') %>)">Edit</button>
+            </td>
+          </tr>
+          <% }) %>
+          <% if (firms.length === 0) { %>
+          <tr><td colspan="10" class="text-muted" style="text-align:center;padding:32px">No firms registered yet.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Add Firm Modal -->
+    <div id="add-firm-modal" class="modal" style="display:none">
+      <div class="modal-content" style="max-width:520px">
+        <h3>Add Solicitor Firm</h3>
+        <form id="add-firm-form">
+          <div class="form-group">
+            <label>Firm name <span class="required">*</span></label>
+            <input type="text" name="firm_name" class="form-control" required>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Contact name</label>
+              <input type="text" name="contact_name" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Contact email <span class="required">*</span></label>
+              <input type="email" name="contact_email" class="form-control" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Dispatch mode <span class="required">*</span></label>
+            <select name="dispatch_mode" class="form-control" required id="add-dispatch-mode">
+              <option value="secure_link">Secure Link (default)</option>
+              <option value="api_push">API Push</option>
+            </select>
+          </div>
+          <div id="add-api-fields" style="display:none">
+            <div class="form-group">
+              <label>API endpoint URL</label>
+              <input type="url" name="api_endpoint" class="form-control" placeholder="https://firm.example.com/api/intake">
+            </div>
+            <div class="form-group">
+              <label>API key (stored encrypted)</label>
+              <input type="password" name="api_key" class="form-control">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Link expiry (days)</label>
+              <input type="number" name="link_expiry_days" class="form-control" value="7" min="1" max="90">
+            </div>
+            <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:16px">
+              <label class="checkbox-label">
+                <input type="checkbox" name="auto_assign_london" value="true">
+                <span>Auto-assign London cases</span>
+              </label>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Add firm</button>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('add-firm-modal').style.display='none'">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Edit Firm Modal -->
+    <div id="edit-firm-modal" class="modal" style="display:none">
+      <div class="modal-content" style="max-width:520px">
+        <h3>Edit Firm</h3>
+        <form id="edit-firm-form">
+          <input type="hidden" id="edit-firm-id">
+          <div class="form-group">
+            <label>Firm name <span class="required">*</span></label>
+            <input type="text" id="edit-firm-name" name="firm_name" class="form-control" required>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Contact name</label>
+              <input type="text" id="edit-contact-name" name="contact_name" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>Contact email <span class="required">*</span></label>
+              <input type="email" id="edit-contact-email" name="contact_email" class="form-control" required>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Dispatch mode</label>
+            <select id="edit-dispatch-mode" name="dispatch_mode" class="form-control">
+              <option value="secure_link">Secure Link</option>
+              <option value="api_push">API Push</option>
+            </select>
+          </div>
+          <div id="edit-api-fields" style="display:none">
+            <div class="form-group">
+              <label>API endpoint URL</label>
+              <input type="url" id="edit-api-endpoint" name="api_endpoint" class="form-control">
+            </div>
+            <div class="form-group">
+              <label>New API key (leave blank to keep existing)</label>
+              <input type="password" name="api_key" class="form-control">
+            </div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Link expiry (days)</label>
+              <input type="number" id="edit-expiry" name="link_expiry_days" class="form-control" min="1" max="90">
+            </div>
+            <div class="form-group" style="display:flex;align-items:flex-end;padding-bottom:16px">
+              <label class="checkbox-label">
+                <input type="checkbox" id="edit-auto-london" name="auto_assign_london" value="true">
+                <span>Auto-assign London cases</span>
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" id="edit-active" name="active" value="true" checked>
+              <span>Active</span>
+            </label>
+          </div>
+          <div class="modal-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <button type="button" class="btn btn-outline" onclick="document.getElementById('edit-firm-modal').style.display='none'">Cancel</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+  document.getElementById('add-dispatch-mode').addEventListener('change', function() {
+    document.getElementById('add-api-fields').style.display = this.value === 'api_push' ? '' : 'none';
+  });
+  document.getElementById('edit-dispatch-mode').addEventListener('change', function() {
+    document.getElementById('edit-api-fields').style.display = this.value === 'api_push' ? '' : 'none';
+  });
+
+  document.getElementById('add-firm-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const data = Object.fromEntries(new FormData(e.target));
+    const res = await fetch('/admin/firms', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const j = await res.json();
+    if (j.success) { window.location.reload(); } else { alert(j.error || 'Failed to add firm.'); }
+  });
+
+  function editFirm(firm) {
+    document.getElementById('edit-firm-id').value = firm.firm_id;
+    document.getElementById('edit-firm-name').value = firm.firm_name;
+    document.getElementById('edit-contact-name').value = firm.contact_name || '';
+    document.getElementById('edit-contact-email').value = firm.contact_email;
+    document.getElementById('edit-dispatch-mode').value = firm.dispatch_mode;
+    document.getElementById('edit-api-endpoint').value = firm.api_endpoint || '';
+    document.getElementById('edit-expiry').value = firm.link_expiry_days;
+    document.getElementById('edit-auto-london').checked = firm.auto_assign_london;
+    document.getElementById('edit-active').checked = firm.active;
+    document.getElementById('edit-api-fields').style.display = firm.dispatch_mode === 'api_push' ? '' : 'none';
+    document.getElementById('edit-firm-modal').style.display = 'flex';
+  }
+
+  document.getElementById('edit-firm-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const firmId = document.getElementById('edit-firm-id').value;
+    const data = Object.fromEntries(new FormData(e.target));
+    const res = await fetch(`/admin/firms/${firmId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    const j = await res.json();
+    if (j.success) { window.location.reload(); } else { alert(j.error || 'Failed to update firm.'); }
+  });
+</script>
+</body>
+</html>

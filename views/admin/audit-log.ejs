@@ -1,0 +1,72 @@
+<%- include('../partials/head', { title: 'Audit Log' }) %>
+<div class="admin-layout">
+  <%- include('../partials/admin-nav', { currentPage: 'audit-log', user }) %>
+  <main class="admin-main">
+    <div class="page-header">
+      <h1 class="page-title">Audit Log</h1>
+    </div>
+
+    <!-- Filters -->
+    <form method="GET" class="filter-bar" style="margin-bottom:24px">
+      <div class="filter-group">
+        <label>Event type</label>
+        <input type="text" name="event_type" class="form-control form-control-sm" value="<%= filters.event_type || '' %>" placeholder="e.g. login_success">
+      </div>
+      <div class="filter-group">
+        <label>Case ID</label>
+        <input type="text" name="case_id" class="form-control form-control-sm" value="<%= filters.case_id || '' %>" placeholder="UUID">
+      </div>
+      <div class="filter-group">
+        <label>User ID</label>
+        <input type="text" name="user_id" class="form-control form-control-sm" value="<%= filters.user_id || '' %>" placeholder="Integer">
+      </div>
+      <div class="filter-group" style="align-self:flex-end">
+        <button type="submit" class="btn btn-outline btn-sm">Filter</button>
+        <a href="/admin/audit-log" class="btn btn-ghost btn-sm">Clear</a>
+      </div>
+    </form>
+
+    <div class="table-container">
+      <table class="data-table" style="font-size:0.85rem">
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Event</th>
+            <th>User</th>
+            <th>Case</th>
+            <th>IP</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% entries.forEach(e => { %>
+          <tr>
+            <td class="text-muted" style="white-space:nowrap"><%= new Date(e.created_at).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'medium' }) %></td>
+            <td><code style="font-size:0.8rem"><%= e.event_type %></code></td>
+            <td><%= e.user_name || (e.user_id ? `#${e.user_id}` : '—') %></td>
+            <td><%= e.case_id ? e.case_id.slice(0, 8) + '…' : '—' %></td>
+            <td class="text-muted"><%= e.ip_address || '—' %></td>
+            <td style="max-width:360px;word-break:break-word"><%= e.description || '—' %></td>
+          </tr>
+          <% }) %>
+          <% if (entries.length === 0) { %>
+          <tr><td colspan="6" class="text-muted" style="text-align:center;padding:32px">No log entries found.</td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination" style="margin-top:16px">
+      <% if (page > 1) { %>
+      <a href="?<%= new URLSearchParams({ ...filters, page: page - 1 }).toString() %>" class="btn btn-outline btn-sm">← Prev</a>
+      <% } %>
+      <span class="text-muted" style="padding:0 12px">Page <%= page %></span>
+      <% if (entries.length === 100) { %>
+      <a href="?<%= new URLSearchParams({ ...filters, page: page + 1 }).toString() %>" class="btn btn-outline btn-sm">Next →</a>
+      <% } %>
+    </div>
+  </main>
+</div>
+</body>
+</html>

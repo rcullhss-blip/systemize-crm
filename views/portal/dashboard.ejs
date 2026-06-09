@@ -1,0 +1,120 @@
+<%- include('../partials/head', { title: 'My Cases' }) %>
+<div class="portal-layout">
+  <%- include('../partials/portal-header', { currentPage: 'dashboard', user }) %>
+
+  <main class="portal-main">
+    <div class="portal-actions">
+      <a href="/portal/new-case" class="btn btn-primary">+ Submit New Case</a>
+      <a href="/portal/payments" class="btn btn-outline">Payments</a>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stats-row">
+      <div class="stat-card"><span class="stat-value"><%= stats.total %></span><span class="stat-label">Total Cases</span></div>
+      <div class="stat-card"><span class="stat-value"><%= stats.in_review %></span><span class="stat-label">Under Review</span></div>
+      <div class="stat-card"><span class="stat-value"><%= stats.accepted %></span><span class="stat-label">Accepted</span></div>
+      <div class="stat-card"><span class="stat-value"><%= stats.with_sep %></span><span class="stat-label">Survey Stage</span></div>
+      <% if (parseInt(stats.cfa_sent) > 0) { %>
+      <div class="stat-card" style="border-color:#a78bfa;background:#faf5ff">
+        <span class="stat-value" style="color:#6d28d9"><%= stats.cfa_sent %></span>
+        <span class="stat-label" style="color:#6d28d9">CFA Outstanding</span>
+      </div>
+      <% } %>
+      <div class="stat-card"><span class="stat-value"><%= stats.retained %></span><span class="stat-label">Retained</span></div>
+      <div class="stat-card"><span class="stat-value"><%= stats.with_solicitor %></span><span class="stat-label">With Solicitor</span></div>
+      <div class="stat-card"><span class="stat-value"><%= stats.paid %></span><span class="stat-label">Paid</span></div>
+      <div class="stat-card stat-rejected"><span class="stat-value"><%= stats.rejected %></span><span class="stat-label">Rejected</span></div>
+    </div>
+
+    <!-- Notifications -->
+    <% if (notifications.length > 0) { %>
+    <div class="notification-panel">
+      <h3>Notifications</h3>
+      <% notifications.forEach(n => { %>
+      <div class="notification-item" data-id="<%= n.notification_id %>">
+        <span class="notification-msg"><%= n.message %></span>
+        <span class="notification-time text-muted"><%= new Date(n.created_at).toLocaleDateString('en-GB') %></span>
+      </div>
+      <% }) %>
+    </div>
+    <% } %>
+
+    <!-- Case list -->
+    <div class="cases-table-container">
+      <div class="cases-table-header">
+        <h2>Your Cases (<%= stats.total %><% if (hasMoreCases) { %>+<% } %>)</h2>
+        <input type="text" id="case-search" class="form-control form-control-sm" placeholder="Search by client name or reference…">
+      </div>
+
+      <% if (hasMoreCases) { %>
+      <div class="alert" style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:6px;padding:10px 14px;margin-bottom:12px;font-size:13px">
+        Showing the 100 most recently updated cases. Contact Systemize Solutions for a full export.
+      </div>
+      <% } %>
+      <% if (cases.length === 0) { %>
+      <div class="empty-state">
+        <p>You haven't submitted any cases yet.</p>
+        <a href="/portal/new-case" class="btn btn-primary">Submit your first case</a>
+      </div>
+      <% } else { %>
+      <table class="cases-table" id="cases-table">
+        <thead>
+          <tr>
+            <th>Reference</th>
+            <th>Client</th>
+            <th>Postcode</th>
+            <th>Status</th>
+            <th>Submitted</th>
+            <th>Updated</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% cases.forEach(c => { %>
+          <tr class="case-row" data-name="<%= c.client_name.toLowerCase() %>" data-ref="<%= c.reference.toLowerCase() %>">
+            <td><code><%= c.reference %></code></td>
+            <td><%= c.client_name %></td>
+            <td><%= c.client_postcode %></td>
+            <td>
+              <%
+                const portalStatusMap = {
+                  pending_fraud_review: { label: 'under review', css: 'submitted' },
+                  cfa_sent: { label: 'cfa sent', css: 'cfa_sent' },
+                  retained: { label: 'retained', css: 'retained' },
+                  survey_completed: { label: 'survey complete', css: 'survey_completed' },
+                  sent_to_solicitor: { label: 'with solicitor', css: 'sent_to_solicitor' },
+                  with_solicitor: { label: 'with solicitor', css: 'sent_to_solicitor' },
+                };
+                const ps = portalStatusMap[c.status] || { label: c.status.replace(/_/g, ' '), css: c.status };
+              %>
+              <span class="status-badge status-<%= ps.css %>"><%= ps.label %></span>
+              <% if (parseInt(c.unread_messages) > 0) { %>
+              <span class="badge badge-action">Action required</span>
+              <% } %>
+            </td>
+            <td class="text-muted"><%= new Date(c.submitted_at).toLocaleDateString('en-GB') %></td>
+            <td class="text-muted"><%= new Date(c.updated_at).toLocaleDateString('en-GB') %></td>
+            <td><a href="/portal/cases/<%= c.case_id %>" class="btn btn-sm btn-outline">View</a></td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+      <% } %>
+    </div>
+  </main>
+</div>
+
+<script>
+  const search = document.getElementById('case-search');
+  if (search) {
+    search.addEventListener('input', () => {
+      const q = search.value.toLowerCase();
+      document.querySelectorAll('.case-row').forEach(row => {
+        const match = row.dataset.name.includes(q) || row.dataset.ref.includes(q);
+        row.style.display = match ? '' : 'none';
+      });
+    });
+  }
+</script>
+</body>
+</html>

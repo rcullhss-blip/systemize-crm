@@ -1,0 +1,141 @@
+<%- include('../partials/head', { title: 'Payments' }) %>
+<div class="portal-layout">
+  <%- include('../partials/portal-header', { currentPage: 'payments', user }) %>
+
+  <main class="portal-main">
+    <h1 style="margin-bottom:24px">Payments</h1>
+
+    <!-- Summary -->
+    <div class="stats-row" style="margin-bottom:32px">
+      <div class="stat-card"><span class="stat-value">£<%= parseFloat(summary.total_earned).toLocaleString('en-GB', {minimumFractionDigits:2}) %></span><span class="stat-label">Total Earned</span></div>
+      <div class="stat-card"><span class="stat-value">£<%= parseFloat(summary.total_paid).toLocaleString('en-GB', {minimumFractionDigits:2}) %></span><span class="stat-label">Total Paid</span></div>
+      <div class="stat-card"><span class="stat-value">£<%= parseFloat(summary.outstanding).toLocaleString('en-GB', {minimumFractionDigits:2}) %></span><span class="stat-label">Outstanding</span></div>
+      <% if (parseFloat(summary.total_clawback) > 0) { %>
+      <div class="stat-card stat-rejected"><span class="stat-value">£<%= parseFloat(summary.total_clawback).toLocaleString('en-GB', {minimumFractionDigits:2}) %></span><span class="stat-label">Clawbacks</span></div>
+      <% } %>
+    </div>
+
+    <!-- Monthly Statement Download -->
+    <div class="detail-card" style="margin-bottom:32px">
+      <h3>Download Monthly Statement</h3>
+      <div style="display:flex;gap:12px;align-items:flex-end;margin-top:12px">
+        <div class="form-group" style="margin:0">
+          <label>Month</label>
+          <select id="stmt-month" class="form-control form-control-sm">
+            <% for (let m = 1; m <= 12; m++) { %>
+            <option value="<%= m %>" <%= m === new Date().getMonth() + 1 ? 'selected' : '' %>>
+              <%= new Date(2024, m-1).toLocaleString('en-GB', { month: 'long' }) %>
+            </option>
+            <% } %>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Year</label>
+          <select id="stmt-year" class="form-control form-control-sm">
+            <% for (let y = new Date().getFullYear(); y >= new Date().getFullYear() - 3; y--) { %>
+            <option value="<%= y %>"><%= y %></option>
+            <% } %>
+          </select>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="downloadStatement()">View Statement</button>
+      </div>
+    </div>
+
+    <!-- Payment records table -->
+    <div class="cases-table-container">
+      <h2 style="margin-bottom:16px">Payment Records</h2>
+
+      <% if (payments.length === 0) { %>
+      <div class="empty-state">
+        <p>No payment records yet. Payments are created when your cases reach Signed Up status.</p>
+      </div>
+      <% } else { %>
+      <table class="cases-table">
+        <thead>
+          <tr>
+            <th>Case Reference</th>
+            <th>Client</th>
+            <th>Fee</th>
+            <th>Due Date</th>
+            <th>Paid Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% payments.forEach(p => { %>
+          <tr>
+            <td><a href="/portal/cases/<%= p.case_id %>"><code><%= p.reference %></code></a></td>
+            <td><%= p.client_name %></td>
+            <td><strong>£<%= parseFloat(p.fee_amount || 0).toFixed(2) %></strong></td>
+            <td class="text-muted"><%= p.due_date ? new Date(p.due_date).toLocaleDateString('en-GB') : '—' %></td>
+            <td class="text-muted"><%= p.paid_date ? new Date(p.paid_date).toLocaleDateString('en-GB') : '—' %></td>
+            <td>
+              <span class="status-badge <%= p.status === 'paid' ? 'status-accepted' : p.status === 'clawback' ? 'status-rejected' : 'status-submitted' %>">
+                <%= p.status %>
+              </span>
+              <% if (p.clawback_flag && p.clawback_notes) { %>
+              <div class="text-muted" style="font-size:12px;margin-top:2px"><%= p.clawback_notes %></div>
+              <% } %>
+            </td>
+          </tr>
+          <% }) %>
+        </tbody>
+      </table>
+      <% } %>
+    </div>
+
+    <!-- Statement modal -->
+    <div id="statement-modal" class="modal" style="display:none">
+      <div class="modal-content" style="max-width:640px">
+        <h3 id="stmt-title">Statement</h3>
+        <div id="stmt-body"></div>
+        <div class="modal-actions">
+          <button class="btn btn-outline" onclick="document.getElementById('statement-modal').style.display='none'">Close</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+function escHtml(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+async function downloadStatement() {
+  const month = document.getElementById('stmt-month').value;
+  const year = document.getElementById('stmt-year').value;
+  const res = await fetch(`/portal/payments/statement?year=${year}&month=${month}`);
+  const j = await res.json();
+  if (!j.success) { alert(j.error || 'Failed to load statement.'); return; }
+
+  const s = j.statement;
+  const rows = s.payments.map(p => `
+    <tr>
+      <td>${escHtml(p.reference)}</td>
+      <td>${escHtml(p.client_name)}</td>
+      <td>£${parseFloat(p.fee_amount || 0).toFixed(2)}</td>
+      <td>${escHtml(p.status)}</td>
+      <td>${p.paid_date ? new Date(p.paid_date).toLocaleDateString('en-GB') : '—'}</td>
+    </tr>
+  `).join('');
+
+  document.getElementById('stmt-title').textContent = `Statement — ${s.monthName} ${s.year}`;
+  document.getElementById('stmt-body').innerHTML = `
+    <p style="color:#64748b;margin-bottom:16px">${s.introducer.company_name}</p>
+    <table class="data-table" style="margin-bottom:16px">
+      <thead><tr><th>Case Ref</th><th>Client</th><th>Fee</th><th>Status</th><th>Paid</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="5" class="text-muted" style="text-align:center;padding:16px">No records this month.</td></tr>'}</tbody>
+    </table>
+    <div style="text-align:right;padding:12px 0;border-top:1px solid #e2e8f0">
+      <div>Gross: <strong>£${s.total_gross.toFixed(2)}</strong></div>
+      ${s.total_clawback > 0 ? `<div style="color:#dc2626">Clawback deductions: <strong>-£${s.total_clawback.toFixed(2)}</strong></div>` : ''}
+      <div style="font-size:16px;margin-top:8px">Net: <strong>£${s.total_net.toFixed(2)}</strong></div>
+      <div style="color:#64748b;font-size:12px;margin-top:4px">Paid: £${s.total_paid.toFixed(2)}</div>
+    </div>
+  `;
+  document.getElementById('statement-modal').style.display = 'flex';
+}
+</script>
+</body>
+</html>
